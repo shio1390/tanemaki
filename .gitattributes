@@ -1,0 +1,9 @@
+# 文字のファイルは、リポジトリの中では改行を LF にそろえる
+* text=auto eol=lf
+
+# 絵や画像は文字として扱わない（改行の変換で壊れないように）
+*.webp binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.ico  binary

@@ -1,0 +1,44 @@
+# --- 元の大きな絵（アプリでは縮小した .webp だけを使う） ---
+originals/
+**/originals/
+*.psd
+*.clip
+*.procreate
+*.kra
+*.tif
+*.tiff
+
+# --- 秘密情報 ---
+.env
+.env.*
+*.pem
+*.key
+secrets/
+.netlify/
+.claude/settings.local.json
+
+# --- Windows が自動で作るファイル ---
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# --- macOS / iPhone から移したときにできるファイル ---
+.DS_Store
+._*
+
+# --- エディタ・Python の作業ファイル ---
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- 素材作りプログラムの出力（できた画像は assets/ui/ にコピーして使う） ---
+tools/watercolor/*.webp
+tools/watercolor/*.png
+
+# --- 書き出したバックアップ（記録が入るので登録しない） ---
+tanemaki-backup*.json
