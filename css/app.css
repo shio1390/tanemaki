@@ -1,5 +1,21 @@
 /* たねまき手帳の見た目。色と寸法は docs/design.md と mockups/ に合わせている */
 
+/* 書体：Zen Maru Gothic（SIL Open Font License。fonts/OFL.txt）。
+   CDN から読み込まず、fonts/ に同梱したものを使う（オフライン動作と改ざん対策のため）。
+   font-display: swap … 書体の読み込みが終わるまでは端末の書体で先に文字を出す（最初の1回だけ起きる） */
+@font-face {
+  font-family: "Zen Maru Gothic";
+  src: url(../fonts/ZenMaruGothic-Regular.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Zen Maru Gothic";
+  src: url(../fonts/ZenMaruGothic-Bold.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --bg: #FDFCF8;
   --fg: #2B2A26;
@@ -9,8 +25,8 @@
   --line: #E8E3D6;
   --today: #E4EBDD;
   --disabled: #8F8A7E;
-  /* 書体：v0.1 は端末の標準（iPhone はヒラギノ、Windows は游ゴシック）。同梱は後で相談 */
-  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  /* 書体：同梱の Zen Maru Gothic。読み込めないときだけ端末の書体を使う */
+  --font: "Zen Maru Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
   --tabbar-h: 60px;
 }
 
