@@ -6,7 +6,7 @@
 // 電波がないときだけ写しを使うので、オフラインでも開ける。
 
 // ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.1-d11icon";
+const CACHE = "tanemaki-v0.1-stamp";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -29,13 +29,14 @@ const PRECACHE = [
   "js/flowers.js",
   "js/growth.js",
   "js/icons.js",
+  "js/stamp.js",
   "js/store.js",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
   ...FLOWERS.map((f) => `assets/flowers/${f}/seed_pick.webp`),
   ...UI.map((name) => `assets/ui/${name}.webp`),
-  ...FLOWERS.flatMap((f) => STAGES.flatMap((s) => [`assets/flowers/${f}/${s}.webp`, `assets/flowers/${f}/silhouette/${s}.webp`])),
+  ...FLOWERS.flatMap((f) => STAGES.flatMap((s) => [`assets/flowers/${f}/${s}.webp`, `assets/flowers/${f}/silhouette/${s}.webp`, `assets/flowers/${f}/stamp/${s}.webp`])),
 ];
 
 // 入れたとき：一覧のファイルを全部取っておく

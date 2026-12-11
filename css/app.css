@@ -231,6 +231,8 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .cell.today .num { color: var(--fg); font-weight: 700; }
 .cell.future .num { color: #BDB6A6; }
 .cell .stamp { width: 30px; height: 30px; border-radius: 15px; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+/* シルエットの絵のスタンプ（種・芽）。丸い下地は敷かず、絵だけを出す */
+.stamp.pic { display: block; border-radius: 0; object-fit: contain; }
 .cell-btn { width: 44px; height: 44px; padding: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .cell-btn:focus-visible { outline: 3px solid var(--green); outline-offset: -2px; border-radius: 22px; }
 .cell .ring { width: 30px; height: 30px; border-radius: 15px; display: block; }

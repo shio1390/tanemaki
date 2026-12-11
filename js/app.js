@@ -7,6 +7,7 @@ import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDon
 import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth } from "./growth.js";
+import { stamp } from "./stamp.js";
 
 const screen = document.getElementById("screen");
 
@@ -122,12 +123,14 @@ function weekRow(goal, today) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const key = addDays(today, -i);
-    // その日に✓していれば、その日の段階の頭文字をスタンプにする（スタンプの絵は後で SVG に差し替える予定）
-    const stamp = isDone(goal.id, key)
-      ? el("span", { class: "stamp wc-dot" }, STAGES[growth(totalDays(goal.id, key)).stage].name[0])
-      : el("span", { class: "dot-off" });
+    // その日に✓していれば、その日の段階のスタンプ（js/stamp.js）
+    let mark = el("span", { class: "dot-off" });
+    if (isDone(goal.id, key)) {
+      const stage = growth(totalDays(goal.id, key)).stage;
+      mark = el("span", { role: "img", "aria-label": STAGES[stage].name }, stamp(goal.flower, stage));
+    }
     days.push(el("div", { class: "day" },
-      el("div", { class: "mark" }, stamp),
+      el("div", { class: "mark" }, mark),
       el("span", { class: `day-num${i === 0 ? " today" : ""}` }, String(fromKey(key).getDate())),
     ));
   }

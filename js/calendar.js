@@ -6,6 +6,7 @@ import { todayKey, fromKey, monthWeeks } from "./date.js";
 import { findIcon } from "./icons.js";
 import { stageImage, STAGES } from "./flowers.js";
 import { growth } from "./growth.js";
+import { stamp as stampOf } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 
 const LEFT = "M15 5L8 12l7 7";
@@ -108,8 +109,9 @@ function dayCell(goal, key, today, onSaveFailed) {
   const editable = canRecord(key, today);
   let mark = null;
   if (done) {
-    const label = STAGES[growth(totalDays(goal.id, key)).stage].name;
-    const stamp = el("span", { class: "stamp wc-dot" }, label[0]);
+    const stage = growth(totalDays(goal.id, key)).stage;
+    const label = STAGES[stage].name;
+    const stamp = stampOf(goal.flower, stage);
     // 2日前までは、押すと✓を外せる（押しまちがいの直し用）
     mark = editable
       ? el("button", { type: "button", class: "cell-btn", "aria-pressed": "true", "aria-label": `${num}日：${label}（押すと✓を外す）`, onclick: (e) => toggle(e, goal.id, key, onSaveFailed) }, stamp)
