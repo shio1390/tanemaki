@@ -3,10 +3,11 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal } from "./store.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange } from "./store.js";
 import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
-import { growth } from "./growth.js";
+import { growth, bloomsAt } from "./growth.js";
+import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
 
 const screen = document.getElementById("screen");
@@ -92,12 +93,16 @@ function renderHome() {
       el("p", { class: "date" }, formatJa(today)),
       el("h1", {}, "今日の目標"),
     ),
+    backupNote(today),
     tiles,
     goals.length === 0
       ? el("p", { class: "empty-note" }, "「目標の種をまく」から始めます。")
       : rows,
   );
 }
+
+// 花が咲いた目標の番号。✓を押したときに入れ、描き直したホームで1回だけ演出を出して空にする
+let bloomingGoalId = null;
 
 function goalTile(goal, today) {
   // 段階は保存せず、✓の合計日数から毎回計算する
@@ -113,13 +118,31 @@ function goalTile(goal, today) {
     "aria-pressed": String(done), "aria-label": `${goal.name}：今日の✓`,
     onclick: async (event) => {
       event.currentTarget.disabled = true; // 二度押しを防ぐ
-      try { await toggleDone(goal.id, today); } catch (err) { saveFailed(err); show(); }
+      // この✓で合計が30日・60日…になるなら、花が咲く（✓を外すときは出さない）
+      if (!done && bloomsAt(totalDays(goal.id) + 1)) bloomingGoalId = goal.id;
+      try { await toggleDone(goal.id, today); } catch (err) { bloomingGoalId = null; saveFailed(err); show(); }
     },
   }, icon(CHECK));
-  return el("div", { class: "tile wc-tile" },
+  const blooming = bloomingGoalId === goal.id && done;
+  if (blooming) bloomingGoalId = null; // 1回だけ
+  return el("div", { class: `tile wc-tile${blooming ? " blooming" : ""}`, "data-flower": goal.flower },
+    blooming ? bloomEffect() : null,
     art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
     badge,
+  );
+}
+
+/**
+ * 花が咲いたときの小さな演出（CSS の .blooming で動く）。
+ * 褒める言葉は出さない約束なので、目に見えるのは「絵の後ろが花の色でぼんやり光って消える」動きだけ
+ * （花びらが舞う案は、水彩の絵と比べて違和感があったので外した。2026-12-11 しお）。
+ * 画面の読み上げを使う人には「花が咲きました」とだけ伝える（見た目には出ない）
+ */
+function bloomEffect() {
+  return el("div", { class: "bloom" },
+    el("span", { class: "bloom-wash", "aria-hidden": "true" }),
+    el("span", { class: "visually-hidden", role: "status" }, "花が咲きました"),
   );
 }
 
@@ -142,6 +165,34 @@ function weekRow(goal, today) {
     el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d, goal.name)),
     el("div", { class: "days" }, days),
     el("p", { class: "total" }, el("strong", {}, String(totalDays(goal.id))), "日"),
+  );
+}
+
+// ---- ホーム：書き出しのお知らせ ----
+const SNOOZE_KEY = "tanemaki.backupSnooze"; // 「あとで」を押したとき、いつまで出さないか（この端末だけのメモ）
+
+function backupNote(today) {
+  const { first, latest } = recordRange();
+  const { show: needed, days } = backupReminder({
+    today,
+    lastExport: localStorage.getItem(LAST_EXPORT_KEY),
+    snoozedUntil: localStorage.getItem(SNOOZE_KEY),
+    firstRecord: first,
+    latestRecord: latest,
+  });
+  if (!needed) return null;
+  const text = days === null
+    ? "まだ一度も書き出していません。"
+    : `最後に書き出してから${days}日たちました。`;
+  return el("section", { class: "backup-note wc-box-s-light", "aria-label": "書き出しのお知らせ" },
+    el("p", {}, text, el("br"), "記録はこの端末の中だけにあります。"),
+    el("div", { class: "backup-buttons" },
+      el("button", {
+        type: "button", class: "data-btn plain wc-box-s",
+        onclick: () => { localStorage.setItem(SNOOZE_KEY, addDays(today, SNOOZE_DAYS)); show(); },
+      }, "あとで"),
+      el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: () => exportData() }, "書き出す"),
+    ),
   );
 }
 
@@ -376,7 +427,8 @@ function dataSection() {
   );
 }
 
-async function exportData(status) {
+/** 書き出す。status（設定画面の文字の場所）がなければ、失敗は画面下の帯で知らせる */
+async function exportData(status = null) {
   const { goals, records } = snapshot();
   const json = JSON.stringify(buildExport(goals, records), null, 2);
   const name = exportFileName();
@@ -401,7 +453,8 @@ async function exportData(status) {
   } catch (err) {
     if (err?.name === "AbortError") return; // 共有シートを閉じただけ
     console.error(err);
-    status.textContent = "書き出せませんでした";
+    if (status) status.textContent = "書き出せませんでした";
+    else alertBar("書き出せませんでした");
   }
 }
 

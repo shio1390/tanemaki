@@ -1,5 +1,5 @@
 import { test, equal, throws } from "./test-lib.js";
-import { growth } from "../js/growth.js";
+import { growth, bloomsAt } from "../js/growth.js";
 
 test("合計0日＝1周目0日目・種", () => equal(growth(0), { cycle: 1, day: 0, stage: 0, daysToNext: 3 }));
 test("合計2日＝種（芽まであと1日）", () => equal(growth(2), { cycle: 1, day: 2, stage: 0, daysToNext: 1 }));
@@ -13,3 +13,6 @@ test("合計45日＝2周目15日目・つぼみ", () => equal(growth(45), { cycl
 test("合計60日＝2周目30日目・花", () => equal(growth(60), { cycle: 2, day: 30, stage: 5, daysToNext: null }));
 test("合計61日＝3周目1日目・種", () => equal(growth(61), { cycle: 3, day: 1, stage: 0, daysToNext: 2 }));
 test("マイナスや小数はエラー", () => { throws(() => growth(-1)); throws(() => growth(1.5)); throws(() => growth("3")); });
+test("bloomsAt：合計30日・60日で咲く、29日・31日・0日は咲かない", () => {
+  equal([30, 60, 29, 31, 0].map(bloomsAt), [true, true, false, false, false]);
+});
