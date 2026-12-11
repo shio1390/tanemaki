@@ -1,0 +1,133 @@
+// カレンダー画面：目標ごとの月カレンダー。
+// 上に今の絵（200pt）と「〇日目・芽」、下に月のマス。✓した日にはその日の段階のスタンプ。
+// 押し忘れた日は2日前まで、水彩の輪を押して記録できる（3日前より前は押せない）。
+import { el, icon } from "./dom.js";
+import { todayKey, fromKey, monthWeeks } from "./date.js";
+import { findIcon } from "./icons.js";
+import { stageImage, STAGES } from "./flowers.js";
+import { growth } from "./growth.js";
+import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
+
+const LEFT = "M15 5L8 12l7 7";
+const RIGHT = "M9 5l7 7-7 7";
+const WEEK = ["月", "火", "水", "木", "金", "土", "日"];
+
+// 画面を描き直しても、見ていた目標と月を覚えておく
+let goalId = null;
+let month = null; // { y, m }
+
+/**
+ * @param {(err: Error) => void} onSaveFailed 保存に失敗したときに呼ぶ
+ */
+export function renderCalendar(onSaveFailed) {
+  const goals = listGoals();
+  const today = todayKey();
+  if (goals.length === 0) {
+    return el("div", {},
+      el("header", { class: "page-head" }, el("h1", {}, "カレンダー")),
+      el("p", { class: "coming wc-box" }, "目標をつくると、ここにカレンダーが出ます。"),
+    );
+  }
+  let index = goals.findIndex((g) => g.id === goalId);
+  if (index < 0) index = 0;
+  const goal = goals[index];
+  goalId = goal.id;
+  if (!month) {
+    const t = fromKey(today);
+    month = { y: t.getFullYear(), m: t.getMonth() + 1 };
+  }
+
+  const rerender = () => document.dispatchEvent(new Event("tanemaki:rerender"));
+  const moveGoal = (step) => { goalId = goals[(index + step + goals.length) % goals.length].id; rerender(); };
+  const moveMonth = (step) => {
+    const d = new Date(month.y, month.m - 1 + step, 1, 12);
+    month = { y: d.getFullYear(), m: d.getMonth() + 1 };
+    rerender();
+  };
+
+  // ---- 上：目標の切り替え ----
+  const head = el("header", { class: "cal-head" },
+    el("button", { type: "button", class: "icon-btn", "aria-label": "前の目標", onclick: () => moveGoal(-1), disabled: goals.length < 2 }, icon(LEFT)),
+    el("div", { class: "cal-title" },
+      el("h1", {}, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+      el("div", { class: "dots", "aria-label": `${goals.length}つ中${index + 1}つ目の目標` },
+        goals.map((g, i) => el("span", { class: i === index ? "on" : "" }))),
+    ),
+    el("button", { type: "button", class: "icon-btn", "aria-label": "次の目標", onclick: () => moveGoal(1), disabled: goals.length < 2 }, icon(RIGHT)),
+  );
+
+  // ---- 今の絵と日数 ----
+  const total = totalDays(goal.id);
+  const g = growth(total);
+  const doneToday = isDone(goal.id, today);
+  const next = g.daysToNext === null ? "" : `${STAGES[g.stage + 1].name}まで あと${g.daysToNext}日`;
+  const picture = el("section", { class: "cal-picture", "aria-label": "今の絵" },
+    el("div", { class: "pic" },
+      el("img", { src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
+      el("span", { class: "cycle" }, `${g.cycle}周目`),
+    ),
+    el("p", { class: "days" }, el("strong", {}, String(g.day)), ` 日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
+  );
+
+  // 横にスワイプして目標を切り替える（指を40px以上、横に動かしたとき）
+  let startX = null, startY = null;
+  picture.addEventListener("touchstart", (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
+  picture.addEventListener("touchend", (e) => {
+    if (startX === null || goals.length < 2) return;
+    const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
+    startX = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) moveGoal(dx < 0 ? 1 : -1);
+  });
+
+  // ---- 月のマス ----
+  const weeks = monthWeeks(month.y, month.m);
+  const grid = el("div", { class: "cal-grid wc-box" },
+    el("div", { class: "week head" }, WEEK.map((w) => el("span", {}, w))),
+    weeks.map((week) => el("div", { class: "week" }, week.map((key) => dayCell(goal, key, today, onSaveFailed)))),
+  );
+
+  return el("div", {},
+    head,
+    picture,
+    el("section", { class: "cal-month", "aria-label": `${month.y}年${month.m}月のカレンダー` },
+      el("div", { class: "month-nav" },
+        el("button", { type: "button", class: "icon-btn", "aria-label": "前の月", onclick: () => moveMonth(-1) }, icon(LEFT)),
+        el("h2", {}, `${month.y}年${month.m}月`),
+        el("button", { type: "button", class: "icon-btn", "aria-label": "次の月", onclick: () => moveMonth(1) }, icon(RIGHT)),
+      ),
+      grid,
+      el("p", { class: "cal-hint" }, "輪のついた日は、押すと記録できます（2日前まで）。"),
+    ),
+  );
+}
+
+function dayCell(goal, key, today, onSaveFailed) {
+  if (!key) return el("div", { class: "cell empty" });
+  const num = fromKey(key).getDate();
+  const done = isDone(goal.id, key);
+  const editable = canRecord(key, today);
+  let mark = null;
+  if (done) {
+    const label = STAGES[growth(totalDays(goal.id, key)).stage].name;
+    const stamp = el("span", { class: "stamp wc-dot" }, label[0]);
+    // 2日前までは、押すと✓を外せる（押しまちがいの直し用）
+    mark = editable
+      ? el("button", { type: "button", class: "cell-btn", "aria-pressed": "true", "aria-label": `${num}日：${label}（押すと✓を外す）`, onclick: (e) => toggle(e, goal.id, key, onSaveFailed) }, stamp)
+      : el("span", { role: "img", "aria-label": `${num}日：${label}` }, stamp);
+  } else if (editable) {
+    mark = el("button", {
+      type: "button", class: "cell-btn", "aria-pressed": "false",
+      "aria-label": key === today ? `${num}日（今日）を記録する` : `${num}日の記録をあとからつける`,
+      onclick: (e) => toggle(e, goal.id, key, onSaveFailed),
+    }, el("span", { class: "ring wc-ring" }));
+  }
+  return el("div", { class: `cell${key === today ? " today" : ""}${key > today ? " future" : ""}` },
+    el("span", { class: "num" }, String(num)),
+    mark,
+  );
+}
+
+async function toggle(event, goalId, key, onSaveFailed) {
+  event.currentTarget.disabled = true; // 二度押しを防ぐ
+  try { await toggleDone(goalId, key); } catch (err) { onSaveFailed(err); }
+}

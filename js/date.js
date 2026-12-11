@@ -35,3 +35,21 @@ export function formatJa(key) {
   const date = fromKey(key);
   return `${date.getMonth() + 1}月${date.getDate()}日（${WEEK[date.getDay()]}）`;
 }
+
+/**
+ * 月のカレンダーのマス（月曜はじまり）。
+ * @param {number} year 例 2026
+ * @param {number} month 1〜12
+ * @returns {(string|null)[][]} 週ごとの配列。月の外のマスは null
+ */
+export function monthWeeks(year, month) {
+  const first = new Date(year, month - 1, 1, 12);
+  const days = new Date(year, month, 0, 12).getDate(); // 次の月の0日目＝この月の最後の日
+  const lead = (first.getDay() + 6) % 7; // 月曜を0にした、1日の曜日
+  const cells = Array(lead).fill(null);
+  for (let d = 1; d <= days; d++) cells.push(toKey(new Date(year, month - 1, d, 12)));
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
