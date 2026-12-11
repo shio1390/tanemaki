@@ -138,6 +138,17 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .goal-list .item:last-child { border-bottom: none; }
 .goal-list .item svg { width: 18px; height: 18px; color: var(--sub); flex-shrink: 0; }
 .goal-list .item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 押せる行（目標ごとの設定へ）。文字は黒のまま、右端に「＞」 */
+.goal-list a.item { color: var(--fg); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.goal-list a.item span { flex: 1; }
+.goal-list a.item:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; border-radius: 8px; }
+.list-hint { margin: 6px 4px 0; }
+
+/* ---- 目標ごとの設定 ---- */
+.goal-facts { display: flex; align-items: center; gap: 12px; padding: 6px 10px; }
+.goal-facts p { margin: 0; font-size: 14px; line-height: 1.7; }
+.seed-img.small { width: 64px; height: 64px; }
+.danger-area { padding: 0 20px 32px; }
 .box-body { padding: 4px; display: flex; flex-direction: column; gap: 8px; }
 .box-body p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--sub); }
 .box-body p.strong { font-size: 14px; color: var(--fg); }
