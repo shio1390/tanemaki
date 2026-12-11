@@ -3,5 +3,6 @@
 import "./growth.test.js";
 import "./backup.test.js";
 import "./date.test.js";
+import "./reminder.test.js";
 import { report } from "./test-lib.js";
 report();

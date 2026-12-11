@@ -160,3 +160,10 @@ export async function replaceData(data) {
   records = data.records.map((r) => ({ ...r }));
   notify();
 }
+
+/** いちばん古い✓の日と、いちばん新しい✓の日（書き出しのお知らせに使う）。記録がなければ null */
+export function recordRange() {
+  if (records.length === 0) return { first: null, latest: null };
+  const dates = records.map((r) => r.date).sort();
+  return { first: dates[0], latest: dates[dates.length - 1] };
+}

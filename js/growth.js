@@ -22,3 +22,11 @@ export function growth(total) {
   const daysToNext = stage < STAGE_STARTS.length - 1 ? STAGE_STARTS[stage + 1] - day : null;
   return { cycle, day, stage, daysToNext };
 }
+
+/**
+ * ✓をつけて合計が total 日になったとき、その✓で花が咲いたか（花の段階は周の30日目だけ。30日・60日…）
+ * ホームで小さな演出を出すかどうかに使う
+ */
+export function bloomsAt(total) {
+  return total > 0 && growth(total).stage === STAGE_STARTS.length - 1;
+}
