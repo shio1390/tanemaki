@@ -68,7 +68,7 @@ export async function addGoal({ name, icon, flower }) {
     flower,
     createdAt: todayKey(),
     order: Date.now(), // 並べる順番（作った時刻）
-    status: "growing", // 育成中（図鑑入りは v0.3）
+    status: "growing", // 今は "growing" だけを使う（図鑑は記録から計算するので "collected" は使わない。読み込みの点検のために残している）
   };
   await put("goals", goal);
   goals.push(goal);
@@ -110,6 +110,11 @@ export async function deleteGoal(id) {
 
 function recordId(goalId, date) {
   return `${goalId}:${date}`;
+}
+
+/** 記録の一覧（写し）。図鑑の計算に使う */
+export function listRecords() {
+  return records.map((r) => ({ ...r }));
 }
 
 /** その日に✓してあるか */

@@ -294,3 +294,31 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* ---- 図鑑（2026-12-11 しお決定：一覧は枠なしで3列、花のページは目標ごとに6段階と日付） ---- */
+.zukan-list { list-style: none; margin: 0; padding: 8px 16px 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
+.zukan-list a {
+  min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--fg); text-decoration: none; -webkit-tap-highlight-color: transparent; border-radius: 12px;
+}
+.zukan-list a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.zukan-list img { width: 110px; height: 110px; max-width: 100%; display: block; }
+.zukan-list span { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.zukan-empty { margin: 30px 24px 0; text-align: center; }
+.zukan-empty .marks { margin: 0 0 30px; display: flex; justify-content: center; gap: 14px; }
+.zukan-empty .marks span { width: 64px; font-size: 30px; font-weight: 700; color: #B9B3A4; }
+.zukan-empty p { margin: 0; font-size: 14px; line-height: 1.9; color: var(--sub); }
+.zukan-hero { display: flex; flex-direction: column; align-items: center; padding: 0 16px 4px; }
+.zukan-hero img { width: 200px; height: 200px; display: block; }
+.zukan-hero .flower-name { margin: 2px 0 0; font-size: 24px; font-weight: 700; }
+.zukan-goals { padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.zukan-goal .goal-head { margin: 0 2px 6px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; min-width: 0; }
+.zukan-goal .goal-head svg { width: 18px; height: 18px; color: var(--sub); flex-shrink: 0; }
+.zukan-goal .goal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zukan-goal .times { margin-left: auto; flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--sub); }
+.zukan-goal .stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.zukan-goal .stages li { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.35; }
+.zukan-goal .pic { width: 100%; aspect-ratio: 1; overflow: hidden; display: block; }
+.zukan-goal .pic img { width: 100%; height: 100%; display: block; }
+.zukan-goal .stage-name { font-size: 11px; font-weight: 500; }
+.zukan-goal .date { font-size: 10px; color: var(--sub); }
