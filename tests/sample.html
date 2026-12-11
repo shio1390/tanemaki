@@ -4,11 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>確認用の見本データ</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 20px; line-height: 1.7; }
-    button { min-height: 44px; padding: 0 16px; font-size: 16px; margin: 4px 0; }
-    #msg { font-weight: 700; color: #2F4A2A; }
-  </style>
+  <link rel="stylesheet" href="tests.css">
 </head>
 <body>
   <h1>確認用の見本データ</h1>
@@ -19,29 +15,6 @@
   <button type="button" data-days="30">合計30日（前の30日に✓、今日はまだ）＝花</button>
   <p id="msg" role="status"></p>
   <p><a href="../#/home">アプリのホームを開く</a></p>
-  <script type="module">
-    import { put, openDb } from "../js/db.js";
-    import { todayKey, addDays } from "../js/date.js";
-
-    const msg = document.getElementById("msg");
-    document.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", async () => {
-      const days = Number(btn.dataset.days);
-      const today = todayKey();
-      // 合計3日は「今日を含む3日」、それ以外は「昨日までの n 日」（今日の✓を自分で押して確かめられるように）
-      const start = days === 3 ? 0 : 1;
-      const id = `sample-${Date.now().toString(36)}`;
-      try {
-        await openDb();
-        await put("goals", { id, name: `見本：合計${days}日`, icon: "book", type: "daily", flower: "alstroemeria", createdAt: addDays(today, -(days + start)), status: "growing", order: Date.now() });
-        for (let i = start; i < days + start; i++) {
-          const date = addDays(today, -i);
-          await put("records", { id: `${id}:${date}`, goalId: id, date, done: true, memo: "" });
-        }
-        msg.textContent = `「見本：合計${days}日」を足しました。下のリンクからホームを開いてください。`;
-      } catch (err) {
-        msg.textContent = `足せませんでした：${err.message}`;
-      }
-    }));
-  </script>
+  <script type="module" src="sample.js"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+# Netlify が、ページやファイルを送るときに付け足す「おまけの指示」（HTTP ヘッダー）。
+# 書き方：https://docs.netlify.com/manage/routing/headers/
+# /* は「このサイトのすべてのファイル」という意味。下の行は、行頭に空白を入れて書く決まり。
+#
+# Content-Security-Policy（CSP）…「このサイトのファイル（'self'）以外は読み込まない・動かさない」という宣言。
+#   なぜ：もし悪い文字がページに紛れ込んでも、よそのスクリプトを読み込んだり、データをよそへ送ったりできなくなる。
+#   このアプリは外のサーバーを使わないので、ほぼすべてを 'self' だけにできる。
+#   注意：<script>…</script> や style="…" のように HTML の中に直接書いたものも止まる（ファイルに分けて書くこと）。
+# X-Content-Type-Options: nosniff … ファイルの種類をブラウザに推測させない（画像のふりをしたスクリプトを防ぐ）
+# Referrer-Policy: no-referrer … よそのサイトへ移るとき、どのページから来たかを伝えない
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
