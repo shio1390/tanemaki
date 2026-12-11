@@ -4,6 +4,7 @@ import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES } from "./flowers.js";
 import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData } from "./store.js";
+import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth } from "./growth.js";
 
@@ -18,7 +19,7 @@ const CHECK = "M5 12.5l5 5 9-10";
 const ROUTES = {
   home: { tab: "home", render: renderHome },
   new: { tab: "home", render: renderNewGoal },
-  calendar: { tab: "calendar", render: renderCalendar },
+  calendar: { tab: "calendar", render: () => renderCalendar(saveFailed) },
   settings: { tab: "settings", render: renderSettings },
 };
 
@@ -42,6 +43,7 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 subscribe(show); // データが変わったら描き直す
+document.addEventListener("tanemaki:rerender", show); // カレンダーで目標や月を切り替えたとき
 
 // 日付が変わったまま開きっぱなしのとき、アプリに戻ってきたら今日の日付で描き直す
 let shownDay = todayKey();
@@ -207,14 +209,6 @@ function renderNewGoal() {
 /** 選んだボタンだけ aria-pressed="true" にする（見た目も CSS で濃い枠に変わる） */
 function mark(buttons, key) {
   buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.key === key)));
-}
-
-// ---- カレンダー（D9 で作る） ----
-function renderCalendar() {
-  return el("div", {},
-    el("header", { class: "page-head" }, el("h1", {}, "カレンダー")),
-    el("p", { class: "coming wc-box" }, "月のカレンダーは、このあとの段階（D9）で作ります。"),
-  );
 }
 
 // ---- 設定 ----
