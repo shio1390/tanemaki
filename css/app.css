@@ -112,7 +112,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .choices.seeds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .choice { min-height: 50px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 2px; }
 .choice svg { width: 24px; height: 24px; }
-.choice[aria-pressed="true"] { border-image-source: url(../assets/ui/calm_frame.webp); }
+/* 選んだもの：同じ水彩の枠を濃くした絵（calm_frame_dark）に差し替える（2026-12-11 しお決定。背景の色や線は足さない） */
+.choice[aria-pressed="true"] { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
 .choice:disabled { cursor: default; }
 .seed-img { width: 96px; height: 96px; max-width: 100%; display: block; }
 .seed-placeholder {
