@@ -6,7 +6,7 @@
 // 電波がないときだけ写しを使うので、オフラインでも開ける。
 
 // ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.1-d1-font";
+const CACHE = "tanemaki-v0.1-d3";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -22,8 +22,10 @@ const PRECACHE = [
   "fonts/ZenMaruGothic-Bold.woff2",
   "js/app.js",
   "js/date.js",
+  "js/db.js",
   "js/dom.js",
   "js/flowers.js",
+  "js/growth.js",
   "js/icons.js",
   "js/store.js",
   "icons/apple-touch-icon.png",

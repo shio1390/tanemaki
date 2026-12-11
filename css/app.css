@@ -160,3 +160,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .tabbar svg { width: 24px; height: 24px; }
 .tabbar a[aria-current="page"] { color: var(--green); font-weight: 700; }
 .tabbar .disabled { color: var(--disabled); }
+
+/* ---- ✓バッジ（ホームのパネルの右上、押せる範囲は 44pt） ---- */
+.tile .check {
+  position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 22px; border: none;
+  color: var(--green); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background-color: transparent; padding: 0;
+}
+.tile .check.on { color: #FFFFFF; }
+.tile .check svg { width: 22px; height: 22px; stroke-width: 2.6; }
+.tile .check:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
+
+/* ---- 7日の行のスタンプ ---- */
+.row .stamp { width: 30px; height: 30px; border-radius: 15px; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+/* ---- 保存に失敗したときのお知らせ ---- */
+.toast {
+  position: fixed; left: 16px; right: 16px; z-index: 20; margin: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  padding: 12px 16px; border-radius: 12px; background: #2B2A26; color: #FFFFFF; font-size: 14px; text-align: center;
+}

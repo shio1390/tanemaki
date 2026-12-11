@@ -3,12 +3,14 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES } from "./flowers.js";
-import { listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX } from "./store.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone } from "./store.js";
+import { growth } from "./growth.js";
 
 const screen = document.getElementById("screen");
 
 const ARROW_LEFT = "M15 5L8 12l7 7";
 const PLUS = ["M12 5v14", "M5 12h14"];
+const CHECK = "M5 12.5l5 5 9-10";
 
 // ---- 画面の切り替え ----
 // #/home・#/new・#/calendar・#/settings。ページは1枚のままで、中身だけ入れ替える
@@ -39,15 +41,39 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 subscribe(show); // データが変わったら描き直す
-show();
+
+// 日付が変わったまま開きっぱなしのとき、アプリに戻ってきたら今日の日付で描き直す
+let shownDay = todayKey();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && todayKey() !== shownDay) show();
+});
+
+// IndexedDB から読み込んでから、最初の画面を描く
+init().catch((err) => {
+  console.error(err);
+  screen.replaceChildren(el("p", { class: "coming wc-box" },
+    "記録を読み込めませんでした。プライベートブラウズでは保存できないことがあります。通常の画面で開き直してください。"));
+});
+
+/** 保存に失敗したときに知らせる */
+function saveFailed(err) {
+  console.error(err);
+  alertBar("保存できませんでした。もう一度押してください");
+}
+function alertBar(text) {
+  const bar = el("p", { class: "toast", role: "alert" }, text);
+  document.body.appendChild(bar);
+  setTimeout(() => bar.remove(), 4000);
+}
 
 // ---- ホーム ----
 function renderHome() {
   const today = todayKey();
+  shownDay = today;
   const goals = listGoals();
 
   const tiles = el("section", { class: "tiles", "aria-label": "今日の目標" },
-    goals.map((g) => goalTile(g)),
+    goals.map((g) => goalTile(g, today)),
     el("a", { class: "tile add wc-tile-light", href: "#/new" }, icon(PLUS), "目標の種をまく"),
   );
 
@@ -65,13 +91,27 @@ function renderHome() {
   );
 }
 
-function goalTile(goal) {
-  // D1 では記録がまだないので、いつも「種」の段階の ✓前シルエットを出す。
-  // ✓ と段階の計算は D3・D5 で足す。
-  const stage = 0;
+function goalTile(goal, today) {
+  // 段階は保存せず、✓の合計日数から毎回計算する
+  const done = isDone(goal.id, today);
+  const { stage } = growth(totalDays(goal.id));
+  // ✓前は今の段階の水彩シルエット、✓後は本来のイラスト（design.md「✓前のシルエット」）
+  const art = el("img", {
+    class: "art", src: stageImage(goal.flower, stage, !done), width: 112, height: 112,
+    alt: `${STAGES[stage].name}${done ? "" : "（今日はまだ）"}`,
+  });
+  const badge = el("button", {
+    type: "button", class: `check ${done ? "wc-dot on" : "wc-ring"}`,
+    "aria-pressed": String(done), "aria-label": `${goal.name}：今日の✓`,
+    onclick: async (event) => {
+      event.currentTarget.disabled = true; // 二度押しを防ぐ
+      try { await toggleDone(goal.id, today); } catch (err) { saveFailed(err); show(); }
+    },
+  }, icon(CHECK));
   return el("div", { class: "tile wc-tile" },
-    el("img", { class: "art", src: stageImage(goal.flower, stage, true), alt: STAGES[stage].name, width: 112, height: 112 }),
+    art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+    badge,
   );
 }
 
@@ -79,15 +119,19 @@ function weekRow(goal, today) {
   const days = [];
   for (let i = 6; i >= 0; i--) {
     const key = addDays(today, -i);
+    // その日に✓していれば、その日の段階の頭文字をスタンプにする（スタンプの絵は後で SVG に差し替える予定）
+    const stamp = isDone(goal.id, key)
+      ? el("span", { class: "stamp wc-dot" }, STAGES[growth(totalDays(goal.id, key)).stage].name[0])
+      : el("span", { class: "dot-off" });
     days.push(el("div", { class: "day" },
-      el("div", { class: "mark" }, el("span", { class: "dot-off" })),
+      el("div", { class: "mark" }, stamp),
       el("span", { class: `day-num${i === 0 ? " today" : ""}` }, String(fromKey(key).getDate())),
     ));
   }
   return el("div", { class: "row wc-row" },
     el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d, goal.name)),
     el("div", { class: "days" }, days),
-    el("p", { class: "total" }, el("strong", {}, "0"), "日"),
+    el("p", { class: "total" }, el("strong", {}, String(totalDays(goal.id))), "日"),
   );
 }
 
@@ -118,7 +162,7 @@ function renderNewGoal() {
     ? el("img", { class: "seed-img", src: f.seedPick, alt: "", width: 96, height: 96 })
     : el("span", { class: "seed-placeholder" }, "準備中")));
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     const input = { name: nameInput.value, icon: pickedIcon, flower: pickedFlower };
     const problem = validateGoalInput(input);
@@ -127,8 +171,16 @@ function renderNewGoal() {
       nameInput.focus();
       return;
     }
-    addGoal(input);
-    location.hash = "#/home";
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true; // 二度押しで同じ目標が2つできるのを防ぐ
+    try {
+      await addGoal(input);
+      location.hash = "#/home";
+    } catch (err) {
+      console.error(err);
+      error.textContent = "保存できませんでした。もう一度押してください";
+      button.disabled = false;
+    }
   }
 
   return el("form", { onsubmit: submit, novalidate: true },
