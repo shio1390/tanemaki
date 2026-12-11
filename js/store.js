@@ -4,7 +4,7 @@
 import { todayKey, addDays } from "./date.js";
 import { ICONS } from "./icons.js";
 import { FLOWERS } from "./flowers.js";
-import { getAll, put, remove, requestPersist } from "./db.js";
+import { getAll, put, remove, replaceAll, requestPersist } from "./db.js";
 
 export const NAME_MAX = 30; // 目標の名前の最大の文字数
 export const LATE_DAYS = 2; // 押し忘れは2日前まで記録できる
@@ -113,5 +113,20 @@ export async function toggleDone(goalId, date) {
     await put("records", record);
     records = records.filter((r) => r.id !== id).concat(record);
   }
+  notify();
+}
+
+// ---- 書き出し・読み込み ----
+
+/** 書き出す用に、目標と記録の写しを返す */
+export function snapshot() {
+  return { goals: goals.map((g) => ({ ...g })), records: records.map((r) => ({ ...r })) };
+}
+
+/** 読み込んだデータで、今のデータをまるごと置きかえる（中身は backup.js の parseImport で確かめてあること） */
+export async function replaceData(data) {
+  await replaceAll(data.goals, data.records);
+  goals = data.goals.map((g) => ({ ...g })).sort((a, b) => a.order - b.order);
+  records = data.records.map((r) => ({ ...r }));
   notify();
 }

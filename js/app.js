@@ -3,7 +3,8 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone } from "./store.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData } from "./store.js";
+import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth } from "./growth.js";
 
 const screen = document.getElementById("screen");
@@ -230,12 +231,7 @@ function renderSettings() {
             : goals.map((g) => el("div", { class: "item" }, icon(findIcon(g.icon).d), el("span", {}, g.name))),
         ),
       ),
-      el("section", { "aria-labelledby": "s-data" },
-        el("h2", { id: "s-data" }, "データ"),
-        el("div", { class: "box-body wc-box" },
-          el("p", {}, "書き出し・読み込みは、このあとの段階（D7）で作ります。"),
-        ),
-      ),
+      dataSection(),
       el("section", { "aria-labelledby": "s-app" },
         el("h2", { id: "s-app" }, "このアプリについて"),
         el("div", { class: "box-body wc-box" },
@@ -246,6 +242,96 @@ function renderSettings() {
       ),
     ),
   );
+}
+
+// ---- 設定：書き出し・読み込み ----
+const LAST_EXPORT_KEY = "tanemaki.lastExport"; // 最後に書き出した日（この端末だけの小さなメモなので localStorage に置く）
+
+function dataSection() {
+  const status = el("p", { class: "status", role: "status" });
+  const fileInput = el("input", { type: "file", accept: "application/json,.json", hidden: true });
+  const last = localStorage.getItem(LAST_EXPORT_KEY);
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = ""; // 同じファイルをもう一度選べるように
+    if (!file) return;
+    status.textContent = "";
+    try {
+      if (file.size > MAX_FILE_BYTES) throw new Error("ファイルが大きすぎます");
+      const data = parseImport(await file.text()); // 中身を確かめる（形が違えばここで止まる）
+      const now = snapshot();
+      const ok = await confirmDialog(
+        "読み込んで上書きしますか？",
+        `ファイルの中身：目標${data.goals.length}個・記録${data.records.length}日分\n今のデータ（目標${now.goals.length}個・記録${now.records.length}日分）は置きかわり、元に戻せません。`,
+        "上書きする",
+      );
+      if (!ok) { status.textContent = "読み込みをやめました"; return; }
+      await replaceData(data);
+      alertBar("読み込みました");
+    } catch (err) {
+      console.error(err);
+      status.textContent = `読み込めませんでした：${err.message}`;
+    }
+  });
+
+  return el("section", { "aria-labelledby": "s-data" },
+    el("h2", { id: "s-data" }, "データ"),
+    el("div", { class: "box-body wc-box" },
+      el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: () => exportData(status) }, "書き出す（JSON）"),
+      el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => fileInput.click() }, "読み込む"),
+      fileInput,
+      status,
+      el("p", {}, `最後に書き出した日：${last ? formatJa(last) : "まだありません"}`),
+      el("p", {}, "記録は iPhone だけで行います。PC・iPad には書き出したファイルを置いてバックアップにします。読み込むと、今のデータは置きかわります。書き出したファイルは暗号化されていません。クラウドに置くときは共有を「自分のみ」にしてください。"),
+    ),
+  );
+}
+
+async function exportData(status) {
+  const { goals, records } = snapshot();
+  const json = JSON.stringify(buildExport(goals, records), null, 2);
+  const name = exportFileName();
+  const file = new File([json], name, { type: "application/json" });
+  try {
+    // iPhone・iPad：共有シートを出す（「"ファイル"に保存」などを選べる）
+    // PC：ふつうのダウンロード
+    const touch = matchMedia("(pointer: coarse)").matches;
+    if (touch && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: name });
+    } else {
+      const url = URL.createObjectURL(file);
+      const a = el("a", { href: url, download: name });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    localStorage.setItem(LAST_EXPORT_KEY, todayKey());
+    show();
+    alertBar("書き出しました");
+  } catch (err) {
+    if (err?.name === "AbortError") return; // 共有シートを閉じただけ
+    console.error(err);
+    status.textContent = "書き出せませんでした";
+  }
+}
+
+/** 確認の小さな画面（<dialog>）。「はい」なら true */
+function confirmDialog(title, body, okLabel) {
+  return new Promise((resolve) => {
+    const dialog = el("dialog", { class: "confirm wc-box" },
+      el("h2", {}, title),
+      ...body.split("\n").map((line) => el("p", {}, line)),
+      el("div", { class: "confirm-buttons" },
+        el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => dialog.close("no") }, "やめる"),
+        el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: () => dialog.close("yes") }, okLabel),
+      ),
+    );
+    dialog.addEventListener("close", () => { resolve(dialog.returnValue === "yes"); dialog.remove(); });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  });
 }
 
 // ---- オフライン用の仕組み（Service Worker）を登録する ----
