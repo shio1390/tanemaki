@@ -85,6 +85,30 @@ export async function requestPersist() {
 }
 
 /**
+ * 目標を1つ、その記録といっしょに消す。
+ * 1つの取引でまとめて行うので、「目標は消えたのに記録だけ残る」ということが起きない。
+ */
+export async function removeGoalWithRecords(goalId) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["goals", "records"], "readwrite");
+    tx.objectStore("goals").delete(goalId);
+    // 索引 goalId で、この目標の記録だけを順に消す
+    const cursorReq = tx.objectStore("records").index("goalId").openCursor(IDBKeyRange.only(goalId));
+    cursorReq.onsuccess = () => {
+      const cursor = cursorReq.result;
+      if (cursor) {
+        cursor.delete();
+        cursor.continue();
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("消すのが取り消されました"));
+  });
+}
+
+/**
  * 目標と記録を、まるごと入れ替える（読み込みで使う）。
  * 1つの取引（トランザクション）でまとめて行うので、途中で失敗したら全部取り消され、
  * 「古いデータは消えたのに新しいデータが半分しか入っていない」ということが起きない。

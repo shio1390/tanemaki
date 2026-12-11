@@ -4,7 +4,7 @@
 import { todayKey, addDays } from "./date.js";
 import { ICONS } from "./icons.js";
 import { FLOWERS } from "./flowers.js";
-import { getAll, put, remove, replaceAll, requestPersist } from "./db.js";
+import { getAll, put, remove, replaceAll, removeGoalWithRecords, requestPersist } from "./db.js";
 
 export const NAME_MAX = 30; // 目標の名前の最大の文字数
 export const LATE_DAYS = 2; // 押し忘れは2日前まで記録できる
@@ -74,6 +74,36 @@ export async function addGoal({ name, icon, flower }) {
   goals.push(goal);
   notify();
   return { ...goal };
+}
+
+/** 1つの目標（写し）。見つからなければ null */
+export function findGoal(id) {
+  const g = goals.find((x) => x.id === id);
+  return g ? { ...g } : null;
+}
+
+/**
+ * 目標の名前とアイコンを変えて保存する。種（花）は変えない。
+ * なぜ種は変えないか：途中で花が変わると、カレンダーのスタンプや今までの絵の流れが別の花になってしまうため。
+ */
+export async function updateGoal(id, { name, icon }) {
+  const goal = goals.find((g) => g.id === id);
+  if (!goal) throw new Error("目標が見つかりません");
+  const problem = validateGoalInput({ name, icon, flower: goal.flower });
+  if (problem) throw new Error(problem);
+  const updated = { ...goal, name: name.trim(), icon };
+  await put("goals", updated);
+  goals = goals.map((g) => (g.id === id ? updated : g));
+  notify();
+}
+
+/** 目標を、その記録といっしょに消す（元に戻せない） */
+export async function deleteGoal(id) {
+  if (!goals.some((g) => g.id === id)) throw new Error("目標が見つかりません");
+  await removeGoalWithRecords(id);
+  goals = goals.filter((g) => g.id !== id);
+  records = records.filter((r) => r.goalId !== id);
+  notify();
 }
 
 // ---- 記録 ----

@@ -2,8 +2,8 @@
 import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
-import { FLOWERS, stageImage, STAGES } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData } from "./store.js";
+import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal } from "./store.js";
 import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth } from "./growth.js";
@@ -14,25 +14,29 @@ const screen = document.getElementById("screen");
 const ARROW_LEFT = "M15 5L8 12l7 7";
 const PLUS = ["M12 5v14", "M5 12h14"];
 const CHECK = "M5 12.5l5 5 9-10";
+const CHEVRON = "M9 5l7 7-7 7";
 
 // ---- 画面の切り替え ----
-// #/home・#/new・#/calendar・#/settings。ページは1枚のままで、中身だけ入れ替える
+// #/home・#/new・#/calendar・#/settings・#/goal/<目標の番号>。ページは1枚のままで、中身だけ入れ替える
 const ROUTES = {
   home: { tab: "home", render: renderHome },
   new: { tab: "home", render: renderNewGoal },
   calendar: { tab: "calendar", render: () => renderCalendar(saveFailed) },
   settings: { tab: "settings", render: renderSettings },
+  goal: { tab: "settings", render: (id) => renderGoalSettings(id) },
 };
 
+/** # の後ろを「画面の名前」と「番号など（あれば）」に分ける。例 #/goal/abc → { name: "goal", param: "abc" } */
 function currentRoute() {
-  const name = location.hash.replace(/^#\/?/, "");
-  return ROUTES[name] ? name : "home";
+  const [name, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
+  const param = rest.length ? decodeURIComponent(rest.join("/")) : null;
+  return ROUTES[name] ? { name, param } : { name: "home", param: null };
 }
 
 function show() {
-  const name = currentRoute();
+  const { name, param } = currentRoute();
   const route = ROUTES[name];
-  screen.replaceChildren(route.render());
+  screen.replaceChildren(route.render(param));
   document.querySelectorAll(".tabbar a").forEach((a) => {
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -225,8 +229,10 @@ function renderSettings() {
         el("div", { class: "goal-list wc-box" },
           goals.length === 0
             ? el("div", { class: "item" }, el("span", {}, "まだ目標がありません"))
-            : goals.map((g) => el("div", { class: "item" }, icon(findIcon(g.icon).d), el("span", {}, g.name))),
+            : goals.map((g) => el("a", { class: "item link", href: `#/goal/${encodeURIComponent(g.id)}` },
+              icon(findIcon(g.icon).d), el("span", {}, g.name), icon(CHEVRON))),
         ),
+        goals.length > 0 ? el("p", { class: "hint list-hint" }, "押すと、名前やアイコンを変えたり、目標を消したりできます。") : null,
       ),
       dataSection(),
       el("section", { "aria-labelledby": "s-app" },
@@ -237,6 +243,91 @@ function renderSettings() {
           el("p", {}, "記録はこの端末の中だけに保存し、外には送りません。"),
         ),
       ),
+    ),
+  );
+}
+
+// ---- 目標ごとの設定（名前・アイコンを変える、目標を消す） ----
+function renderGoalSettings(id) {
+  const goal = id ? findGoal(id) : null;
+  const back = el("a", { class: "icon-btn", href: "#/settings", "aria-label": "設定にもどる" }, icon(ARROW_LEFT));
+  if (!goal) {
+    return el("div", {},
+      el("header", { class: "sub-head" }, back, el("h1", {}, "目標の設定"), el("span")),
+      el("p", { class: "coming wc-box" }, "この目標は見つかりませんでした。"),
+    );
+  }
+
+  let pickedIcon = goal.icon;
+  const nameInput = el("input", {
+    id: "goal-name", class: "text-input wc-box-s-light", type: "text",
+    maxlength: NAME_MAX, autocomplete: "off", enterkeyhint: "done",
+  });
+  nameInput.value = goal.name; // 値は属性ではなく value に入れる（文字としてそのまま入る）
+  const error = el("p", { class: "error", role: "alert" });
+
+  const iconButtons = ICONS.map((ic) => el("button", {
+    type: "button", class: "choice wc-box-s-light", "aria-label": ic.name,
+    "aria-pressed": String(ic.key === pickedIcon),
+    onclick: () => { pickedIcon = ic.key; mark(iconButtons, ic.key); },
+    "data-key": ic.key,
+  }, icon(ic.d)));
+
+  const flower = findFlower(goal.flower);
+  const total = totalDays(goal.id);
+
+  async function submit(event) {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      await updateGoal(goal.id, { name: nameInput.value, icon: pickedIcon });
+      location.hash = "#/settings";
+      alertBar("変更を保存しました");
+    } catch (err) {
+      console.error(err);
+      error.textContent = err.message || "保存できませんでした。もう一度押してください";
+      button.disabled = false;
+      nameInput.focus();
+    }
+  }
+
+  async function remove() {
+    const ok = await confirmDialog(
+      "この目標を消しますか？",
+      `「${goal.name}」と、✓した記録${total}日分が消えます。元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
+      "消す",
+    );
+    if (!ok) return;
+    try {
+      await deleteGoal(goal.id);
+      location.hash = "#/settings";
+      alertBar("目標を消しました");
+    } catch (err) {
+      saveFailed(err);
+    }
+  }
+
+  return el("form", { onsubmit: submit, novalidate: true },
+    el("header", { class: "sub-head" }, back, el("h1", {}, "目標の設定"), el("span")),
+    el("div", { class: "form" },
+      el("div", { class: "field" }, el("label", { for: "goal-name" }, "目標の名前"), nameInput, error),
+      el("div", { class: "field" }, el("p", { class: "label" }, "アイコン"), el("div", { class: "choices icons" }, iconButtons)),
+      el("div", { class: "field" },
+        el("p", { class: "label" }, "まいた種"),
+        el("div", { class: "goal-facts wc-box-s-light" },
+          el("img", { class: "seed-img small", src: flower.seedPick, alt: flower.label, width: 64, height: 64 }),
+          el("div", {},
+            el("p", {}, `${formatJa(goal.createdAt)}にまいた`),
+            el("p", {}, `✓した日：合計${total}日`),
+          ),
+        ),
+        el("p", { class: "hint" }, "種は、あとから変えられません（育ってきた絵の流れが変わってしまうため）。"),
+      ),
+    ),
+    el("div", { class: "submit-area" }, el("button", { type: "submit", class: "pill-btn wc-pill" }, "変更を保存")),
+    el("div", { class: "danger-area" },
+      el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: remove }, "この目標を消す"),
     ),
   );
 }
@@ -280,7 +371,7 @@ function dataSection() {
       fileInput,
       status,
       el("p", {}, `最後に書き出した日：${last ? formatJa(last) : "まだありません"}`),
-      el("p", {}, "記録は iPhone だけで行います。PC・iPad には書き出したファイルを置いてバックアップにします。読み込むと、今のデータは置きかわります。書き出したファイルは暗号化されていません。クラウドに置くときは共有を「自分のみ」にしてください。"),
+      el("p", {}, "記録は iPhone だけで行います。PC・iPad には書き出したファイルを置いてバックアップにします。読み込むと、今のデータは置きかわります。書き出したファイルには、目標の名前と記録がそのまま（暗号化せずに）入っています。クラウドやメールに置くときは共有を「自分のみ」にし、人に送らないでください。"),
     ),
   );
 }
