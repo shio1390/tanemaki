@@ -2,6 +2,7 @@
 // 図鑑のためのデータは保存しない。✓の記録から毎回ここで計算する（絵の段階と同じ考え方。保存すると記録と食い違うことがあるため）。
 // そのため、書き出しファイルの形も変わらない。目標を消すと、図鑑からもその目標が消える。
 import { CYCLE_DAYS, STAGE_STARTS } from "./growth.js";
+import { STEP_COUNT, doneInOrder } from "./steps.js";
 
 /**
  * 1つの目標が図鑑に載るか、載るなら何を出すか。
@@ -12,8 +13,10 @@ import { CYCLE_DAYS, STAGE_STARTS } from "./growth.js";
  *   blooms：咲いた日（合計30日・60日…になった✓の日）を古い順に。回数は blooms.length
  *   stageDates：1周目の6段階（種〜花）になった日。種は「種をまいた日」＝目標を作った日
  *              （押し忘れの✓で作った日より前の日を記録したときは、その日）
+ *   挑戦する目標（type "steps"）は goalStepsBloom を見る
  */
 export function goalBloom(goal, records) {
+  if (goal.type === "steps") return goalStepsBloom(goal);
   const dates = records.filter((r) => r.goalId === goal.id && r.done).map((r) => r.date).sort();
   if (dates.length < CYCLE_DAYS) return null;
   const blooms = [];
@@ -22,6 +25,25 @@ export function goalBloom(goal, records) {
   const sown = goal.createdAt < dates[0] ? goal.createdAt : dates[0];
   const stageDates = STAGE_STARTS.map((n, k) => (k === 0 ? sown : dates[n - 1]));
   return { goalId: goal.id, firstBloom: blooms[0], blooms, stageDates };
+}
+
+/**
+ * 挑戦する目標が図鑑に載るか（5つのステップが全部できたら咲く。2周目はないので咲くのは1回だけ）
+ * @returns {null | { goalId, firstBloom, blooms, stageDates, stepNames }}
+ *   stageDates：種＝目標を作った日、そのあとはステップができた日を古い順に（どの順でもできるため）
+ *   stepNames：stageDates の2つ目から（芽〜花）に添える、ステップの名前（できた順）
+ */
+export function goalStepsBloom(goal) {
+  const done = doneInOrder(goal.steps ?? []);
+  if (done.length < STEP_COUNT) return null;
+  const bloomDay = done[done.length - 1].doneOn;
+  return {
+    goalId: goal.id,
+    firstBloom: bloomDay,
+    blooms: [bloomDay],
+    stageDates: [goal.createdAt, ...done.map((s) => s.doneOn)],
+    stepNames: done.map((s) => s.name),
+  };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { test, equal, throws } from "./test-lib.js";
 import { buildExport, parseImport, exportFileName, isDateKey } from "../js/backup.js";
+import { makeSteps, withStepDone } from "../js/steps.js";
 
 const goal = { id: "g1", name: "爪をかまない", icon: "hand", type: "daily", flower: "alstroemeria", createdAt: "2026-12-01", order: 1, status: "growing" };
 const rec = { id: "g1:2026-12-10", goalId: "g1", date: "2026-12-10", done: true, memo: "" };
@@ -10,11 +11,11 @@ test("書き出して読み込むと、同じ目標と記録に戻る", () => {
   const back = parseImport(text(valid()));
   equal(back.goals, [goal]); equal(back.records, [rec]);
 });
-test("書き出しに app と version が入っている", () => { const d = valid(); equal([d.app, d.version, d.exportedAt], ["tanemaki", 1, "2026-12-11"]); });
+test("書き出しに app と version が入っている", () => { const d = valid(); equal([d.app, d.version, d.exportedAt], ["tanemaki", 2, "2026-12-11"]); });
 test("ファイル名は tanemaki-日付.json", () => equal(exportFileName(new Date(2026, 11, 11, 0, 30)), "tanemaki-2026-12-11.json"));
 test("JSON でないファイルは拒む", () => throws(() => parseImport("こんにちは")));
 test("ほかのアプリのファイルは拒む", () => throws(() => parseImport(text({ ...valid(), app: "other" }))));
-test("版がちがうファイルは拒む", () => throws(() => parseImport(text({ ...valid(), version: 2 }))));
+test("知らない版（3）のファイルは拒む", () => throws(() => parseImport(text({ ...valid(), version: 3 }))));
 test("目標の欄がないファイルは拒む", () => { const d = valid(); delete d.goals; throws(() => parseImport(text(d))); });
 test("名前が空・長すぎる目標は拒む", () => {
   throws(() => parseImport(text({ ...valid(), goals: [{ ...goal, name: "  " }] })));
@@ -36,3 +37,53 @@ test("知らない項目は捨てる", () => {
 test("記録の id はファイルのものを使わず作り直す", () => equal(parseImport(text({ ...valid(), records: [{ ...rec, id: "ちがう" }] })).records[0].id, "g1:2026-12-10"));
 test("名前に < > があっても、ただの文字として受け取る", () => equal(parseImport(text({ ...valid(), goals: [{ ...goal, name: "<b>早く</b>" }] })).goals[0].name, "<b>早く</b>"));
 test("isDateKey：正しい日付だけ true", () => { equal(isDateKey("2026-12-11"), true); equal(isDateKey("2026-13-01"), false); equal(isDateKey("2026-1-1"), false); });
+
+// ---- 版2：挑戦する目標（2026-12-11） ----
+const NAMES = ["二重跳び3回", "二重跳び10回", "あやとび10回", "ハヤブサ1回", "ハヤブサ10回"];
+const TODAY = "2026-12-11";
+const stepGoal = { id: "s1", name: "なわとびハヤブサ", icon: "shoe", type: "steps", flower: "gerbera", createdAt: "2026-12-01", order: 2, status: "growing",
+  steps: withStepDone(makeSteps(NAMES), 0, "2026-12-03") };
+const withSteps = (g = stepGoal) => ({ ...valid(), goals: [goal, g] });
+const sgSteps = (fn) => ({ ...stepGoal, steps: fn(stepGoal.steps.map((s) => ({ ...s }))) });
+
+test("版1 のファイル（今までのもの）もそのまま読める", () => {
+  const back = parseImport(text({ ...valid(), version: 1 }), TODAY);
+  equal(back.goals, [goal]); equal(back.records, [rec]);
+});
+test("版1 に挑戦する目標が入っていたら拒む（版1 にはない型）", () => throws(() => parseImport(text({ ...withSteps(), version: 1 }), TODAY)));
+test("挑戦する目標：書き出して読み込むと、ステップとできた日が同じに戻る", () => {
+  const back = parseImport(text(withSteps()), TODAY);
+  equal(back.goals[1], stepGoal);
+});
+test("挑戦する目標：ステップが4つ・6つ・ないものは拒む", () => {
+  throws(() => parseImport(text(withSteps(sgSteps((s) => s.slice(0, 4)))), TODAY));
+  throws(() => parseImport(text(withSteps(sgSteps((s) => [...s, { name: "x", doneOn: null }]))), TODAY));
+  const noSteps = { ...stepGoal }; delete noSteps.steps;
+  throws(() => parseImport(text(withSteps(noSteps)), TODAY));
+});
+test("挑戦する目標：ステップの名前が空・31文字は拒む", () => {
+  throws(() => parseImport(text(withSteps(sgSteps((s) => { s[2].name = " "; return s; }))), TODAY));
+  throws(() => parseImport(text(withSteps(sgSteps((s) => { s[2].name = "あ".repeat(31); return s; }))), TODAY));
+});
+test("挑戦する目標：できた日が作った日より前・未来・ありえない日なら拒む", () => {
+  throws(() => parseImport(text(withSteps(sgSteps((s) => { s[1].doneOn = "2026-11-30"; return s; }))), TODAY));
+  throws(() => parseImport(text(withSteps(sgSteps((s) => { s[1].doneOn = "2026-12-12"; return s; }))), TODAY));
+  throws(() => parseImport(text(withSteps(sgSteps((s) => { s[1].doneOn = "2026-02-30"; return s; }))), TODAY));
+});
+test("挑戦する目標：できた日が作った日・今日ちょうどならよい", () => {
+  const back = parseImport(text(withSteps(sgSteps((s) => { s[1].doneOn = "2026-12-01"; s[2].doneOn = TODAY; return s; }))), TODAY);
+  equal([back.goals[1].steps[1].doneOn, back.goals[1].steps[2].doneOn], ["2026-12-01", TODAY]);
+});
+test("挑戦する目標：ステップの知らない項目は捨てる", () => {
+  const back = parseImport(text(withSteps(sgSteps((s) => { s[0].evil = "<img>"; return s; }))), TODAY);
+  equal(Object.keys(back.goals[1].steps[0]), ["name", "doneOn"]);
+});
+test("挑戦する目標に✓の記録がついていたら拒む", () => {
+  const bad = { ...withSteps(), records: [rec, { id: "s1:2026-12-10", goalId: "s1", date: "2026-12-10", done: true, memo: "" }] };
+  throws(() => parseImport(text(bad), TODAY));
+});
+test("毎日つづける目標に steps がついていても捨てる", () => {
+  const back = parseImport(text({ ...valid(), goals: [{ ...goal, steps: stepGoal.steps }] }), TODAY);
+  equal(Object.keys(back.goals[0]).includes("steps"), false);
+});
+test("知らない型は拒む", () => throws(() => parseImport(text({ ...valid(), goals: [{ ...goal, type: "weekly" }] }), TODAY)));
