@@ -218,7 +218,8 @@ function renderNewGoal() {
     "data-key": ic.key,
   }, icon(ic.d)));
 
-  const seedButtons = FLOWERS.map((f) => el("button", {
+  // 絵がそろった花（ready: true）だけを出す。描いている途中の花は、種選びに出さない（2026-12-11 しお決定）
+  const seedButtons = FLOWERS.filter((f) => f.ready).map((f) => el("button", {
     type: "button", class: "choice wc-box-s-light", "aria-label": f.ready ? f.label : `${f.label}（準備中）`,
     "aria-pressed": String(f.key === pickedFlower), disabled: !f.ready,
     onclick: () => { pickedFlower = f.key; mark(seedButtons, f.key); },

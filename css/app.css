@@ -109,7 +109,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .text-input { height: 50px; padding: 0 10px; background: transparent; font-size: 16px; width: 100%; }
 .choices { display: grid; gap: 8px; }
 .choices.icons { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.choices.seeds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* 種は4列（8種類で2段）。iPhone の幅390ptで1つ約80pt。使いにくければ3列に戻す（2026-12-11 しお決定） */
+.choices.seeds { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.choices.seeds .choice { aspect-ratio: 1; } /* 箱は正方形（2026-12-11 しお） */
+/* 絵は箱の幅に合わせて縮め、縦も同じ割合に（高さを96pxのままにすると縦長にゆがむため） */
+.choices.seeds .seed-img, .choices.seeds .seed-placeholder { width: 100%; height: auto; aspect-ratio: 1; }
 .choice { min-height: 50px; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 2px; }
 .choice svg { width: 24px; height: 24px; }
 /* 選んだもの：同じ水彩の枠を濃くした絵（calm_frame_dark）に差し替える（2026-12-11 しお決定。背景の色や線は足さない） */
