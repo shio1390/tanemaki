@@ -1,9 +1,15 @@
 // 花の種類と、絵のファイルの場所。
-// 花の名前は図鑑（v0.3）まで画面に出さない約束なので、画面には「1つ目の種」のように出す。
+// 花の名前は図鑑の中だけで出す約束なので、ほかの画面には「1つ目の種」のように出す。
+// name：図鑑でだけ出す花の名前。
+// zukanZoom：図鑑の花のページで、種・芽の小さな絵を何倍に大きくして出すか（[種, 芽]）。
+//   絵は600pxの枠の中にそれぞれの大きさで描いてあるので、そのまま並べると種と芽が点のように小さい。
+//   スタンプと同じ比率（種60%・芽68%・葉78%。make_stamps.py の SCALE）に合わせて
+//   「葉の大きさ × 種の割合 ÷ 葉の割合 ÷ 種の実際の大きさ」で決めた（2026-12-11 しお決定。アルストロメリアとスイートピーの種は、しおの指示で少し小さく）。
+//   例：ガーベラ 種 = 58% × 0.60 ÷ 0.78 ÷ 19% ≒ 2.34 倍
 export const FLOWERS = [
-  { key: "alstroemeria", label: "1つ目の種", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true },
-  { key: "gerbera", label: "2つ目の種", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true },
-  { key: "sweetpea", label: "3つ目の種", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true },
+  { key: "alstroemeria", label: "1つ目の種", name: "アルストロメリア", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.8] },
+  { key: "gerbera", label: "2つ目の種", name: "ガーベラ", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true, zukanZoom: [2.34, 1.44] },
+  { key: "sweetpea", label: "3つ目の種", name: "スイートピー", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true, zukanZoom: [1.9, 1.45] },
 ];
 
 // 段階のファイル名（docs/design.md のとおり）

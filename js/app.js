@@ -3,12 +3,14 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange } from "./store.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords } from "./store.js";
 import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth, bloomsAt } from "./growth.js";
 import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
+import { renderZukan, renderFlowerPage } from "./zukan-view.js";
+import { goalBloom } from "./zukan.js";
 
 const screen = document.getElementById("screen");
 
@@ -18,11 +20,13 @@ const CHECK = "M5 12.5l5 5 9-10";
 const CHEVRON = "M9 5l7 7-7 7";
 
 // ---- 画面の切り替え ----
-// #/home・#/new・#/calendar・#/settings・#/goal/<目標の番号>。ページは1枚のままで、中身だけ入れ替える
+// #/home・#/new・#/calendar・#/zukan・#/flower/<花>・#/settings・#/goal/<目標の番号>。ページは1枚のままで、中身だけ入れ替える
 const ROUTES = {
   home: { tab: "home", render: renderHome },
   new: { tab: "home", render: renderNewGoal },
   calendar: { tab: "calendar", render: () => renderCalendar(saveFailed) },
+  zukan: { tab: "zukan", render: renderZukan },
+  flower: { tab: "zukan", render: (key) => renderFlowerPage(key) },
   settings: { tab: "settings", render: renderSettings },
   goal: { tab: "settings", render: (id) => renderGoalSettings(id) },
 };
@@ -344,9 +348,11 @@ function renderGoalSettings(id) {
   }
 
   async function remove() {
+    // 図鑑は記録から毎回計算するので、目標を消すと図鑑からも消える。咲いていた目標なら、そのことも伝える
+    const bloomed = goalBloom(goal, listRecords()) !== null;
     const ok = await confirmDialog(
       "この目標を消しますか？",
-      `「${goal.name}」と、✓した記録${total}日分が消えます。元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
+      `「${goal.name}」と、✓した記録${total}日分が消えます。${bloomed ? "図鑑からも消えます。" : ""}元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
       "消す",
     );
     if (!ok) return;

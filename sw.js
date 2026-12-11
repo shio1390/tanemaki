@@ -6,7 +6,7 @@
 // 電波がないときだけ写しを使うので、オフラインでも開ける。
 
 // ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.1-stamp-color";
+const CACHE = "tanemaki-v0.1-zukan";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -29,6 +29,7 @@ const PRECACHE = [
   "js/flowers.js",
   "js/growth.js",
   "js/zukan.js",
+  "js/zukan-view.js",
   "js/reminder.js",
   "js/icons.js",
   "js/stamp.js",
