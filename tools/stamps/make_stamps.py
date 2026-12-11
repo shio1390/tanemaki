@@ -7,8 +7,11 @@
 #   絵のある部分だけを正方形に切り出して、スタンプいっぱいに見えるようにする。
 #   96px にするのは、30pt × iPhone の画面の細かさ（3倍）＝ 90px より少し大きくして、ぼやけないようにするため。
 #
-# 使い方（リポジトリのいちばん上のフォルダで）：python tools/stamps/make_stamps.py
+# 色：花ごとの色（STAMP_COLORS）に塗りかえる。✓前のシルエット（灰緑）と同じ色だと見分けにくいため。
+#
+# 使い方（リポジトリのいちばん上のフォルダで。numpy と Pillow が要る）：python tools/stamps/make_stamps.py
 from pathlib import Path
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,6 +28,27 @@ SCALE_BY_FLOWER = {
     ("alstroemeria", "2_sprout"): 0.56,
     ("sweetpea", "1_seed"): 0.48,
 }
+
+# スタンプの色。✓前の灰緑のシルエットと見分けがつくよう、花ごとの色に塗りかえる（2026-12-11 しお決定）。
+# 暗い色・明るい色の2つを用意し、元のシルエットの濃淡（水彩のにじみ）に合わせて混ぜる。花を増やしたら、ここに1行足す
+STAMP_COLORS = {
+    "alstroemeria": ((196, 132, 20), (232, 180, 60)),  # 黄
+    "gerbera": ((178, 62, 48), (218, 110, 90)),        # 赤
+    "sweetpea": ((172, 72, 108), (214, 128, 156)),     # ピンク
+}
+
+
+def recolor(im, colors):
+    """透明度はそのまま、色だけを2色の間で塗りかえる（元の濃い所→暗い色、薄い所→明るい色）"""
+    arr = np.asarray(im, dtype=np.float32)
+    lum, alpha = arr[..., :3].mean(-1), arr[..., 3]
+    seen = alpha > 8
+    lo, hi = (np.percentile(lum[seen], 5), np.percentile(lum[seen], 95)) if seen.any() else (0, 1)
+    t = np.clip((lum - lo) / max(hi - lo, 1), 0, 1)[..., None]
+    dark, light = (np.array(c, np.float32) for c in colors)
+    rgb = dark * (1 - t) + light * t
+    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+
 
 for flower in FLOWERS:
     out_dir = ROOT / "assets" / "flowers" / flower / "stamp"
@@ -44,5 +68,6 @@ for flower in FLOWERS:
         canvas = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
         offset = (SIZE - inner) // 2
         canvas.paste(square.resize((inner, inner), Image.LANCZOS), (offset, offset))  # 真ん中に置く
+        canvas = recolor(canvas, STAMP_COLORS[flower])
         canvas.save(out_dir / f"{stage}.webp", "WEBP", quality=90, method=6)
         print(flower, stage, "元の範囲", box, "→", inner, "/", SIZE, "px")
