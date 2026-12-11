@@ -6,11 +6,11 @@
 // 電波がないときだけ写しを使うので、オフラインでも開ける。
 
 // ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.1-d9";
+const CACHE = "tanemaki-v0.1-d12";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
-const UI = ["calm_frame", "calm_frame_light", "row_frame", "soft_rect", "tile_frame", "tile_frame_light", "wash_circle", "wash_pill", "wash_ring"];
+const UI = ["calm_frame", "calm_frame_dark", "calm_frame_light", "row_frame", "soft_rect", "tile_frame", "tile_frame_light", "wash_circle", "wash_pill", "wash_ring"];
 
 // 最初に取っておくファイル
 const PRECACHE = [
@@ -33,7 +33,7 @@ const PRECACHE = [
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
-  "assets/flowers/alstroemeria/seed_pick.webp",
+  ...FLOWERS.map((f) => `assets/flowers/${f}/seed_pick.webp`),
   ...UI.map((name) => `assets/ui/${name}.webp`),
   ...FLOWERS.flatMap((f) => STAGES.flatMap((s) => [`assets/flowers/${f}/${s}.webp`, `assets/flowers/${f}/silhouette/${s}.webp`])),
 ];

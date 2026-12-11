@@ -2,9 +2,8 @@
 // 花の名前は図鑑（v0.3）まで画面に出さない約束なので、画面には「1つ目の種」のように出す。
 export const FLOWERS = [
   { key: "alstroemeria", label: "1つ目の種", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true },
-  // ガーベラとスイートピーは D12 で選べるようにする（種を選ぶ用の大きな絵 seed_pick がまだないため）
-  { key: "gerbera", label: "2つ目の種", seedPick: null, ready: false },
-  { key: "sweetpea", label: "3つ目の種", seedPick: null, ready: false },
+  { key: "gerbera", label: "2つ目の種", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true },
+  { key: "sweetpea", label: "3つ目の種", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true },
 ];
 
 // 段階のファイル名（docs/design.md のとおり）
