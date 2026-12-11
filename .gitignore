@@ -42,3 +42,4 @@ tools/watercolor/*.png
 
 # --- 書き出したバックアップ（記録が入るので登録しない） ---
 tanemaki-backup*.json
+tanemaki-*.json
