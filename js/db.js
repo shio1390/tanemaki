@@ -83,3 +83,24 @@ export async function requestPersist() {
     // お願いできなくても、アプリはそのまま使える
   }
 }
+
+/**
+ * 目標と記録を、まるごと入れ替える（読み込みで使う）。
+ * 1つの取引（トランザクション）でまとめて行うので、途中で失敗したら全部取り消され、
+ * 「古いデータは消えたのに新しいデータが半分しか入っていない」ということが起きない。
+ */
+export async function replaceAll(goals, records) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["goals", "records"], "readwrite");
+    const g = tx.objectStore("goals");
+    const r = tx.objectStore("records");
+    g.clear();
+    r.clear();
+    goals.forEach((x) => g.put(x));
+    records.forEach((x) => r.put(x));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("読み込みが取り消されました"));
+  });
+}
