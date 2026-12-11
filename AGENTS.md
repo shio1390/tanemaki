@@ -42,7 +42,7 @@ AI ごとの記憶や会話は共有されないので、**決まったことは
 技術の方針（変えるときは理由を説明して相談すること）：
 - フレームワークなし・ビルドなしの HTML / CSS / JavaScript（ES Modules）。初めての開発なので、仕組みが見える形を優先する
 - PWA：`manifest.webmanifest` と Service Worker（`sw.js`）でオフライン起動。**ファイルを足したら `sw.js` の `PRECACHE` に足し、`CACHE` の名前を変える**
-- 保存：IndexedDB（`js/db.js`・`js/store.js`）。書き出し・読み込みは JSON ファイル（版 `version: 1`）
+- 保存：IndexedDB（`js/db.js`・`js/store.js`）。書き出し・読み込みは JSON ファイル（版 `version: 2`。1 も読める。`js/backup.js` の `READABLE_VERSIONS`）
 
 ## 確認のしかた
 - テスト：ローカルサーバーで `tests/index.html` を開き「すべて OK」になること。新しい計算にはテストを足す（`tests/*.test.js` を作り、`tests/run.js` に1行足す）
@@ -59,7 +59,7 @@ AI ごとの記憶や会話は共有されないので、**決まったことは
 ## いま進めている作業（始めるときに足し、終わったら消す）
 | 作業 | AI | ブランチ | 状態 |
 |---|---|---|---|
-| 目標タイプ「挑戦する」 | Claude | claude/project-thread-zydmnu | 決まったことを docs に書いた。次はデータと計算（store.js・backup.js・zukan.js） |
+| 目標タイプ「挑戦する」 | Claude | claude/project-thread-zydmnu | データと計算（js/steps.js・store.js・backup.js・zukan.js＋テスト）まで。次は作る画面と設定画面（app.js） |
 
 ## 今の進み具合（2026-12-11 時点。作業のたびに更新する）
 - できている：ホーム・✓と保存・6段階で育つ絵・カレンダーとスタンプ・書き出し/読み込み・目標の設定・書き出しのお知らせ・花が咲いた光・CSP・**図鑑**（一覧と花のページ）・種選び4列

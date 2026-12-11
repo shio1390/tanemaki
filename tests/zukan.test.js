@@ -1,5 +1,6 @@
 import { test, equal } from "./test-lib.js";
 import { goalBloom, buildZukan } from "../js/zukan.js";
+import { makeSteps, withStepDone } from "../js/steps.js";
 import { addDays } from "../js/date.js";
 
 // start から n 日続けて✓した記録を作る（skip に入れた日は飛ばす）
@@ -48,3 +49,27 @@ test("図鑑：同じ花の2つ目の目標が咲いても、花の並びは「�
   equal(z.map((e) => e.flower), ["sweetpea", "gerbera"]);
 });
 test("図鑑：咲いた目標がなければ空", () => equal(buildZukan([g("a", "gerbera")], days("a", "2026-10-01", 5)), []));
+
+// ---- 挑戦する目標（2026-12-11） ----
+const NAMES = ["二重跳び3回", "二重跳び10回", "あやとび10回", "ハヤブサ1回", "ハヤブサ10回"];
+function stepGoal(id, flower, doneDates, createdAt = "2026-09-20") {
+  let steps = makeSteps(NAMES);
+  doneDates.forEach((d, i) => { if (d) steps = withStepDone(steps, i, d); });
+  return { id, name: id, icon: "shoe", type: "steps", flower, createdAt, status: "growing", order: 0, steps };
+}
+test("図鑑（挑戦する）：4つできただけでは載らない", () => equal(goalBloom(stepGoal("h", "gerbera", ["2026-10-03", "2026-11-20", "2026-12-08", "2027-01-15"]), []), null));
+test("図鑑（挑戦する）：5つできたら咲く。咲いた日＝5つ目の日、1回だけ", () => {
+  const b = goalBloom(stepGoal("h", "gerbera", ["2026-10-03", "2026-11-20", "2026-12-08", "2027-01-15", "2027-02-02"]), []);
+  equal([b.firstBloom, b.blooms], ["2027-02-02", ["2027-02-02"]]);
+});
+test("図鑑（挑戦する）：6段階の日付は作った日と、できた日の古い順。ステップ名もその順", () => {
+  const b = goalBloom(stepGoal("h", "gerbera", ["2026-10-03", "2026-12-08", "2026-11-20", "2027-02-02", "2027-01-15"]), []);
+  equal(b.stageDates, ["2026-09-20", "2026-10-03", "2026-11-20", "2026-12-08", "2027-01-15", "2027-02-02"]);
+  equal(b.stepNames, ["二重跳び3回", "あやとび10回", "二重跳び10回", "ハヤブサ10回", "ハヤブサ1回"]);
+});
+test("図鑑：毎日つづけると挑戦するの同じ花は、1つの花にまとまる", () => {
+  const goals = [g("a", "gerbera"), stepGoal("h", "gerbera", ["2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-20"])];
+  const z = buildZukan(goals, days("a", "2026-10-01", 30));
+  equal(z.length, 1);
+  equal(z[0].goals.map((x) => x.goal.id), ["h", "a"]); // 咲いた日が古い順（10/20 → 10/30）
+});
