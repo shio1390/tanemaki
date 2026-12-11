@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover：iPhone の画面の角や下のホームバーの下まで使う（余白は CSS の env() で足す） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>たねまき手帳</title>
+  <meta name="theme-color" content="#FDFCF8">
+  <!-- PWA の説明書（名前・アイコン・全画面で開くこと） -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- iPhone の「ホーム画面に追加」用。iPhone は manifest のアイコンではなく、こちらを使うことがある -->
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="たねまき手帳">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- type="module"：ES Modules として読み込む（import / export が使える。自動で defer になる） -->
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <!-- 画面の中身は js/app.js がここに描く -->
+  <main id="screen" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="画面の切り替え">
+    <a href="#/home" data-tab="home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+      ホーム
+    </a>
+    <a href="#/calendar" data-tab="calendar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg>
+      カレンダー
+    </a>
+    <span class="disabled" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>
+      図鑑（v0.3）
+    </span>
+    <a href="#/settings" data-tab="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+      設定
+    </a>
+  </nav>
+
+  <noscript>このアプリは JavaScript を使います。ブラウザの設定で JavaScript を有効にしてください。</noscript>
+</body>
+</html>
