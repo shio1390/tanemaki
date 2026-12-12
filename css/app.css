@@ -107,6 +107,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .field > label, .field > .label { margin: 0; font-size: 14px; font-weight: 700; }
 /* 文字の大きさを 16px 以上にする：iPhone は 16px 未満の入力欄を押すと画面を拡大してしまうため */
 .text-input { height: 50px; padding: 0 10px; background: transparent; font-size: 16px; width: 100%; }
+/* 入力中の欄：ブラウザの黒い線は出さず、選んだアイコン・種と同じく水彩の枠を濃くするだけ（2026-12-12 しお決定） */
+.text-input:focus, .text-input:focus-visible { outline: none; border-image-source: url(../assets/ui/calm_frame_dark.webp); }
 .choices { display: grid; gap: 8px; }
 .choices.icons { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* 種は4列（8種類で2段）。iPhone の幅390ptで1つ約80pt。使いにくければ3列に戻す（2026-12-11 しお決定） */
@@ -326,3 +328,60 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .zukan-goal .pic img { width: 100%; height: 100%; display: block; }
 .zukan-goal .stage-name { font-size: 11px; font-weight: 500; }
 .zukan-goal .date { font-size: 10px; color: var(--sub); }
+
+/* ---- 目標タイプ「挑戦する」（docs/requirements.md「目標タイプ」、2026-12-11 しお決定） ---- */
+/* hidden を付けた部品を必ず隠す（.field などの display: flex が、ブラウザ標準の「隠す」より強いため） */
+[hidden] { display: none !important; }
+.choices.types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.type-choice { min-height: 48px; font-size: 15px; color: var(--fg); }
+.type-choice[aria-pressed="true"] { font-weight: 700; }
+.step-inputs { display: flex; flex-direction: column; gap: 6px; }
+.step-input { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 4px; }
+.step-input .step-no { font-size: 15px; color: var(--sub); text-align: center; }
+.step-input .step-done { grid-column: 2; font-size: 12px; color: var(--sub); margin: -2px 0 2px 4px; }
+.step-input .step-done:empty { display: none; }
+
+/* ホームのパネル：左上に「2/5」 */
+.tile .step-count {
+  position: absolute; left: 10px; top: 12px; height: 22px; padding: 0 8px; border-radius: 11px;
+  background: #FFFFFF; border: 1px solid #DED8CA; font-size: 12px; font-weight: 700; color: var(--sub);
+  display: flex; align-items: center;
+}
+/* ホームの行：7日のスタンプの代わりに「次：〇〇」 */
+.row .next-step { flex-grow: 1; margin: 0; min-width: 0; font-size: 14px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 0; }
+
+/* ステップを選んだあと：次の段階のシルエットを上に重ね、にじむように消して絵を見せる（約1秒） */
+.art-stack { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+.art-stack .art { position: absolute; inset: 0; }
+.art-stack .sil { z-index: 2; }
+.grow-in .art:not(.sil) { animation: grow-art 1.2s ease-in-out both; }
+.grow-in .sil { animation: grow-sil 1.2s ease-in-out both; }
+@keyframes grow-art { 0%, 25% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: blur(0); } }
+@keyframes grow-sil { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .grow-in .art:not(.sil), .grow-in .sil { animation: none; }
+  .grow-in .sil { opacity: 0; }
+}
+
+/* ステップの一覧（下から出る小さな画面） */
+dialog.step-sheet {
+  width: min(390px, 100%); max-width: 100%; margin: auto auto 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg); background-clip: padding-box; color: var(--fg);
+}
+dialog.step-sheet::backdrop { background: rgba(43, 42, 38, 0.35); }
+dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
+.sheet-goal { margin: 4px 4px 2px; font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 4px; }
+.sheet-goal svg { width: 16px; height: 16px; flex-shrink: 0; }
+.sheet-goal span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.step-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.step-list li + li { border-top: 1px solid var(--line, #E8E3D6); }
+.step-btn {
+  width: 100%; min-height: 50px; padding: 4px; border: none; background: transparent; color: var(--fg);
+  display: flex; align-items: center; gap: 10px; font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.step-btn.done { color: var(--sub); }
+.step-btn:focus-visible { outline: 3px solid var(--green); outline-offset: -2px; border-radius: 10px; }
+.step-btn .ck { width: 30px; height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; }
+.step-btn .ck svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.step-btn .step-name { flex-grow: 1; min-width: 0; overflow-wrap: anywhere; }
+.step-btn .step-date { font-size: 12px; color: var(--sub); flex-shrink: 0; }
