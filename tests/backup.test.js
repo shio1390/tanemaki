@@ -1,5 +1,5 @@
 import { test, equal, throws } from "./test-lib.js";
-import { buildExport, parseImport, exportFileName, isDateKey } from "../js/backup.js";
+import { buildExport, parseImport, exportFileName, isDateKey, summarize } from "../js/backup.js";
 import { makeSteps, withStepDone } from "../js/steps.js";
 
 const goal = { id: "g1", name: "爪をかまない", icon: "hand", type: "daily", flower: "alstroemeria", createdAt: "2026-12-01", order: 1, status: "growing" };
@@ -87,3 +87,17 @@ test("毎日つづける目標に steps がついていても捨てる", () => {
   equal(Object.keys(back.goals[0]).includes("steps"), false);
 });
 test("知らない型は拒む", () => throws(() => parseImport(text({ ...valid(), goals: [{ ...goal, type: "weekly" }] }), TODAY)));
+
+// 読み込みの確認で見せる数（ChatGPT の改善提案 2026-12-12：「記録2日分」が実は件数だった）
+test("✓は日数ではなく件数で数え、最後に記録した日を出す", () => {
+  const g2 = { ...goal, id: "g2" };
+  const recs = [rec, { ...rec, id: "g2:2026-12-10", goalId: "g2" }, { ...rec, id: "g1:2026-12-08", date: "2026-12-08" }];
+  const s = summarize({ goals: [goal, g2], records: recs });
+  equal(s.goals, 2); equal(s.checks, 3); equal(s.steps, 0); equal(s.latest, "2026-12-10");
+});
+test("挑戦する目標のできたステップも数え、最後の日に含める", () => {
+  const sg = { ...goal, id: "s1", type: "steps", steps: withStepDone(makeSteps(["a", "b", "c", "d", "e"]), 0, "2026-12-11") };
+  const s = summarize({ goals: [goal, sg], records: [rec] });
+  equal(s.checks, 1); equal(s.steps, 1); equal(s.latest, "2026-12-11");
+});
+test("記録がないときは最後の日なし", () => equal(summarize({ goals: [], records: [] }).latest, null));

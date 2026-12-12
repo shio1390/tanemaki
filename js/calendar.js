@@ -17,6 +17,15 @@ const WEEK = ["月", "火", "水", "木", "金", "土", "日"];
 // 画面を描き直しても、見ていた目標と月を覚えておく
 let goalId = null;
 let month = null; // { y, m }
+// 今月を見ているあいだは true。日付が月をまたいだら、表示も新しい月へ進める（過去の月を見ているときは動かさない）
+let followThisMonth = true;
+
+/** ホームの7日の行から：その目標のカレンダーを今月で開く */
+export function openGoalInCalendar(id) {
+  goalId = id;
+  month = null;
+  followThisMonth = true;
+}
 
 /**
  * @param {(err: Error) => void} onSaveFailed 保存に失敗したときに呼ぶ
@@ -34,18 +43,20 @@ export function renderCalendar(onSaveFailed) {
   if (index < 0) index = 0;
   const goal = goals[index];
   goalId = goal.id;
-  if (!month) {
-    const t = fromKey(today);
-    month = { y: t.getFullYear(), m: t.getMonth() + 1 };
-  }
+  const t = fromKey(today);
+  const thisMonth = { y: t.getFullYear(), m: t.getMonth() + 1 };
+  if (!month || (followThisMonth && (month.y !== thisMonth.y || month.m !== thisMonth.m))) month = thisMonth;
+  const isThisMonth = month.y === thisMonth.y && month.m === thisMonth.m;
 
   const rerender = () => document.dispatchEvent(new Event("tanemaki:rerender"));
   const moveGoal = (step) => { goalId = goals[(index + step + goals.length) % goals.length].id; rerender(); };
   const moveMonth = (step) => {
     const d = new Date(month.y, month.m - 1 + step, 1, 12);
     month = { y: d.getFullYear(), m: d.getMonth() + 1 };
+    followThisMonth = month.y === thisMonth.y && month.m === thisMonth.m;
     rerender();
   };
+  const backToThisMonth = () => { month = thisMonth; followThisMonth = true; rerender(); };
 
   // ---- 上：目標の切り替え ----
   const head = el("header", { class: "cal-head" },
@@ -79,7 +90,9 @@ export function renderCalendar(onSaveFailed) {
         el("img", { src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
         el("span", { class: "cycle" }, `${g.cycle}周目`),
       ),
-      el("p", { class: "days" }, el("strong", {}, String(g.day)), ` 日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
+      // 合計の日数と、今の周の中の日数を並べる（例：合計31日・2周目の1日目）
+      el("p", { class: "days" }, "合計 ", el("strong", {}, String(total)), " 日"),
+      el("p", { class: "cycle-days" }, total === 0 ? `${STAGES[g.stage].name}　` : `${g.cycle}周目の${g.day}日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
     );
 
   // 横にスワイプして目標を切り替える（指を40px以上、横に動かしたとき）
@@ -105,7 +118,10 @@ export function renderCalendar(onSaveFailed) {
     el("section", { class: "cal-month", "aria-label": `${month.y}年${month.m}月のカレンダー` },
       el("div", { class: "month-nav" },
         el("button", { type: "button", class: "icon-btn", "aria-label": "前の月", onclick: () => moveMonth(-1) }, icon(LEFT)),
-        el("h2", {}, `${month.y}年${month.m}月`),
+        el("div", { class: "month-title" },
+          el("h2", {}, `${month.y}年${month.m}月`),
+          isThisMonth ? null : el("button", { type: "button", class: "to-this-month", onclick: backToThisMonth }, "今月へ"),
+        ),
         el("button", { type: "button", class: "icon-btn", "aria-label": "次の月", onclick: () => moveMonth(1) }, icon(RIGHT)),
       ),
       grid,
@@ -122,31 +138,40 @@ function dayCell(goal, key, today, onSaveFailed) {
   if (goal.type === "steps") return stepsDayCell(goal, key, today, num);
   const done = isDone(goal.id, key);
   const editable = canRecord(key, today);
+  const cls = `cell${key === today ? " today" : ""}${key > today ? " future" : ""}`;
+  const numEl = el("span", { class: "num" }, String(num));
   let mark = null;
+  let label = "";
   if (done) {
     const stage = growth(totalDays(goal.id, key)).stage;
-    const label = STAGES[stage].name;
-    const stamp = stampOf(goal.flower, stage);
-    // 2日前までは、押すと✓を外せる（押しまちがいの直し用）
-    mark = editable
-      ? el("button", { type: "button", class: "cell-btn", "aria-pressed": "true", "aria-label": `${num}日：${label}（押すと✓を外す）`, onclick: (e) => toggle(e, goal.id, key, onSaveFailed) }, stamp)
-      : el("span", { role: "img", "aria-label": `${num}日：${label}` }, stamp);
+    label = STAGES[stage].name;
+    mark = stampOf(goal.flower, stage);
   } else if (editable) {
-    mark = el("button", {
-      type: "button", class: "cell-btn", "aria-pressed": "false",
-      "aria-label": key === today ? `${num}日（今日）を記録する` : `${num}日の記録をあとからつける`,
-      onclick: (e) => toggle(e, goal.id, key, onSaveFailed),
-    }, el("span", { class: "ring wc-ring" }));
+    mark = el("span", { class: "ring wc-ring" });
   }
-  return el("div", { class: `cell${key === today ? " today" : ""}${key > today ? " future" : ""}` },
-    el("span", { class: "num" }, String(num)),
-    mark,
+  // 2日前までは、マスのどこを押しても記録をつけたり外したりできる（日付の数字を押してもよい）
+  if (editable) {
+    return el("button", {
+      type: "button", class: `${cls} cell-btn`, "aria-pressed": String(done),
+      "aria-label": done ? `${num}日：${label}（押すと✓を外す）` : key === today ? `${num}日（今日）を記録する` : `${num}日の記録をあとからつける`,
+      onclick: (e) => toggle(e, goal.id, key, onSaveFailed),
+    }, numEl, mark);
+  }
+  return el("div", { class: cls },
+    numEl,
+    done ? el("span", { role: "img", "aria-label": `${num}日：${label}` }, mark) : null,
   );
 }
 
 async function toggle(event, goalId, key, onSaveFailed) {
-  event.currentTarget.disabled = true; // 二度押しを防ぐ
-  try { await toggleDone(goalId, key); } catch (err) { onSaveFailed(err); }
+  const button = event.currentTarget; // await のあとは event.currentTarget が空になるので先に取っておく
+  button.disabled = true; // 二度押しを防ぐ
+  try {
+    await toggleDone(goalId, key);
+  } catch (err) {
+    button.disabled = false; // 失敗したら、その場でもう一度押せるように戻す
+    onSaveFailed(err);
+  }
 }
 
 /** 挑戦する目標の日のマス：ステップができた日だけ、その日の段階のスタンプ（ここでは押せない） */

@@ -71,15 +71,23 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 /* ---- ホーム：目標パネル ---- */
 .tiles { padding: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tile {
-  position: relative; height: 172px; border-radius: 20px; padding: 12px 10px 10px;
+  position: relative; min-height: 172px; border-radius: 20px; padding: 12px 10px 10px;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .tile .art { width: 112px; height: 112px; display: block; }
+/* 目標名は1行が基本。入りきらないときだけ字を小さく（12px）して2行まで、それでも入らなければ末尾に「…」。
+   水彩の枠に字が近づきすぎないよう、左右に少し余白を取る（2行かどうかは js/app.js の fitTileNames が測って .long をつける） */
 .tile .name {
-  margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 4px;
-  max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  margin: 0; padding: 0 6px; font-size: 14px; font-weight: 700; line-height: 1.35; display: flex; align-items: flex-start; gap: 4px;
+  max-width: 100%;
 }
-.tile .name svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--sub); }
+.tile .name span {
+  min-width: 0; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.tile .name.long { padding: 0 10px; font-size: 12px; }
+.tile .name.long svg { width: 14px; height: 14px; margin-top: 1px; }
+.tile .name svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--sub); margin-top: 2px; }
 .tile.add {
   justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--green); text-decoration: none;
 }
@@ -87,7 +95,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 /* ---- ホーム：目標ごとの7日の行 ---- */
 .rows { padding: 16px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-.row { border-radius: 16px; padding: 10px 14px 8px 10px; display: flex; align-items: center; gap: 6px; }
+/* 並びは「アイコン・7日・合計」。行を押すと、その目標のカレンダーを開く */
+.row { border-radius: 16px; padding: 10px 14px 8px 10px; display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.row:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
 .row .row-icon { width: 30px; flex-shrink: 0; display: flex; justify-content: center; color: var(--sub); }
 .row .row-icon svg { width: 22px; height: 22px; }
 .row .days { flex-grow: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -187,6 +197,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 }
 .tile .check.on { color: #FFFFFF; }
 .tile .check svg { width: 22px; height: 22px; stroke-width: 2.6; }
+/* ✓は絵より手前に置き、飾りの絵はタップを受け取らない（絵の透明な部分が✓を隠して押せなくなるのを防ぐ） */
+.tile .check { z-index: 2; }
+.tile .art, .tile .art-stack { pointer-events: none; }
 .tile .check:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
 
 /* ---- 7日の行のスタンプ ---- */
@@ -236,22 +249,26 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .cal-picture .days { margin: 0; font-size: 14px; }
 .cal-picture .days strong { font-size: 22px; }
 .cal-picture .next { color: var(--sub); font-size: 12px; }
+.cal-picture .cycle-days { margin: -4px 0 0; font-size: 13px; color: var(--sub); }
+.month-title { display: flex; flex-direction: column; align-items: center; }
+.to-this-month { min-height: 44px; margin-top: -8px; padding: 0 10px; border: none; background: transparent; color: var(--green-deep); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; }
 .cal-month { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 4px; }
 .month-nav { display: flex; align-items: center; justify-content: space-between; }
 .month-nav h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .cal-grid { padding: 0 0 2px; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .week.head { font-size: 11px; color: var(--sub); text-align: center; padding-bottom: 2px; }
-.cell { height: 44px; position: relative; display: flex; align-items: center; justify-content: center; border-radius: 10px; }
+/* マス：日付の数字（13px）は左上、スタンプはその右下にずらして重ねない。記録できる日はマス全体がボタン */
+.cell { height: 54px; position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px 6px; border-radius: 10px; }
 .cell.today { background: var(--today); }
-.cell .num { position: absolute; left: 4px; top: 2px; font-size: 9px; color: var(--sub); }
+.cell .num { position: absolute; left: 4px; top: 2px; font-size: 13px; line-height: 16px; color: var(--sub); pointer-events: none; }
 .cell.today .num { color: var(--fg); font-weight: 700; }
 .cell.future .num { color: #BDB6A6; }
 .cell .stamp { width: 30px; height: 30px; border-radius: 15px; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 /* シルエットの絵のスタンプ（種・芽）。丸い下地は敷かず、絵だけを出す */
 .stamp.pic { display: block; border-radius: 0; object-fit: contain; }
-.cell-btn { width: 44px; height: 44px; padding: 0; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.cell-btn:focus-visible { outline: 3px solid var(--green); outline-offset: -2px; border-radius: 22px; }
+.cell-btn { width: 100%; margin: 0; border: none; background: transparent; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cell-btn:focus-visible { outline: 3px solid var(--green); outline-offset: -2px; }
 .cell .ring { width: 30px; height: 30px; border-radius: 15px; display: block; }
 .cal-hint { margin: 4px 2px 0; font-size: 12px; color: var(--sub); }
 
