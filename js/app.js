@@ -3,7 +3,8 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa } from "./date.js";
 import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords } from "./store.js";
+import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords, setStepDone } from "./store.js";
+import { STEP_COUNT, STEP_NAME_MAX, stepsDone, nextStep } from "./steps.js";
 import { renderCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
 import { growth, bloomsAt } from "./growth.js";
@@ -86,11 +87,11 @@ function renderHome() {
   const goals = listGoals();
 
   const tiles = el("section", { class: "tiles", "aria-label": "今日の目標" },
-    goals.map((g) => goalTile(g, today)),
+    goals.map((g) => (g.type === "steps" ? stepsTile(g) : goalTile(g, today))),
     el("a", { class: "tile add wc-tile-light", href: "#/new" }, icon(PLUS), "目標の種をまく"),
   );
 
-  const rows = el("section", { class: "rows", "aria-label": "目標ごとのこの7日" }, goals.map((g) => weekRow(g, today)));
+  const rows = el("section", { class: "rows", "aria-label": "目標ごとのこの7日" }, goals.map((g) => (g.type === "steps" ? stepsRow(g) : weekRow(g, today))));
 
   return el("div", {},
     el("header", { class: "page-head" },
@@ -172,6 +173,90 @@ function weekRow(goal, today) {
   );
 }
 
+// ---- ホーム：挑戦する目標（docs/requirements.md「目標タイプ」） ----
+// ふだんは今の段階のイラスト（できたことは消えないので、シルエットに戻さない）。
+// ✓は「今日やったか」ではなく、いつでも押せる輪。押すとステップの一覧が出て、できたものを選ぶ。
+
+// ステップを選んだ直後の目標の番号。描き直したホームで1回だけ「シルエット → 絵」の演出を出して空にする
+let growingGoalId = null;
+
+function stepsTile(goal) {
+  const stage = stepsDone(goal.steps);
+  const bloomed = stage === STEP_COUNT;
+  const growing = growingGoalId === goal.id;
+  if (growing) growingGoalId = null; // 1回だけ
+  const art = el("img", { class: "art", src: stageImage(goal.flower, stage, false), width: 112, height: 112, alt: STAGES[stage].name });
+  // 演出：選んだ段階のシルエットを上に重ね、にじむように消して絵を見せる（css の .grow-in）
+  const picture = growing && !bloomed
+    ? el("div", { class: "art-stack grow-in" }, art, el("img", { class: "art sil", src: stageImage(goal.flower, stage, true), width: 112, height: 112, alt: "" }))
+    : art;
+  const blooming = growing && bloomed;
+  // 咲いたら完成。✓は出さない（一覧は設定の目標のページで見られる）
+  const badge = bloomed ? null : el("button", {
+    type: "button", class: "check wc-ring", "aria-label": `${goal.name}：できたステップを選ぶ`,
+    onclick: () => openStepSheet(goal),
+  }, icon(CHECK));
+  return el("div", { class: `tile wc-tile${blooming ? " blooming" : ""}`, "data-flower": goal.flower },
+    blooming ? bloomEffect() : null,
+    picture,
+    el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+    el("span", { class: "step-count", "aria-label": `ステップ ${stage}/${STEP_COUNT}` }, `${stage}/${STEP_COUNT}`),
+    badge,
+  );
+}
+
+function stepsRow(goal) {
+  const stage = stepsDone(goal.steps);
+  const next = nextStep(goal.steps);
+  return el("div", { class: "row wc-row" },
+    el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d, goal.name)),
+    el("p", { class: "next-step" }, next ? `次：${next.name}` : `${goal.name}`),
+    el("p", { class: "total" }, el("strong", {}, String(stage)), `/${STEP_COUNT}`),
+  );
+}
+
+/**
+ * ステップの一覧（下から出る小さな画面）。まだのものを押すと今日の日付で「できた」に。
+ * 済んだものを押すと、確かめてから取り消す（押しまちがいの直し用）
+ */
+function openStepSheet(goal) {
+  const today = todayKey();
+  const dialog = el("dialog", { class: "step-sheet wc-box", "aria-label": `${goal.name}のステップ` },
+    el("p", { class: "sheet-goal" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+    el("h2", {}, "どのステップができた？"),
+    el("ul", { class: "step-list" }, goal.steps.map((s, i) => el("li", {},
+      el("button", {
+        type: "button", class: `step-btn${s.doneOn ? " done" : ""}`, "aria-pressed": String(s.doneOn !== null),
+        onclick: () => choose(i, s),
+      },
+      el("span", { class: `ck ${s.doneOn ? "wc-dot on" : "wc-ring"}` }, s.doneOn ? icon(CHECK) : null),
+      el("span", { class: "step-name" }, s.name),
+      el("span", { class: "step-date" }, s.doneOn ? shortDate(s.doneOn) : "")),
+    ))),
+    el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => dialog.close() }, "やめる"),
+  );
+  async function choose(index, step) {
+    dialog.close();
+    if (step.doneOn) {
+      const ok = await confirmDialog("取り消しますか？", `「${step.name}」を、まだできていないことにします。絵は1段階もどります。`, "取り消す");
+      if (!ok) return;
+      try { await setStepDone(goal.id, index, false); } catch (err) { saveFailed(err); }
+      return;
+    }
+    growingGoalId = goal.id;
+    try { await setStepDone(goal.id, index, true, today); } catch (err) { growingGoalId = null; saveFailed(err); show(); }
+  }
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
+/** 10/3 のような短い日付 */
+function shortDate(key) {
+  const d = fromKey(key);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
 // ---- ホーム：書き出しのお知らせ ----
 const SNOOZE_KEY = "tanemaki.backupSnooze"; // 「あとで」を押したとき、いつまで出さないか（この端末だけのメモ）
 
@@ -204,6 +289,7 @@ function backupNote(today) {
 function renderNewGoal() {
   let pickedIcon = ICONS[0].key;
   let pickedFlower = FLOWERS.find((f) => f.ready).key;
+  let pickedType = "daily";
 
   const nameInput = el("input", {
     id: "goal-name", class: "text-input wc-box-s-light", type: "text",
@@ -228,13 +314,35 @@ function renderNewGoal() {
     ? el("img", { class: "seed-img", src: f.seedPick, alt: "", width: 96, height: 96 })
     : el("span", { class: "seed-placeholder" }, "準備中")));
 
+  // 目標タイプ（2026-12-11 しお決定：毎日つづける／挑戦する）。あとから変えられない
+  const stepInputs = stepNameInputs();
+  const stepsError = el("p", { class: "error", role: "alert" });
+  const stepsField = el("div", { class: "field", hidden: true },
+    el("p", { class: "label" }, "ステップ"),
+    el("div", { class: "step-inputs" }, stepInputs.map(({ row }) => row)),
+    stepsError,
+    el("p", { class: "hint" }, "1つできるごとに絵が1段階育ち、5つ目で花が咲きます。どの順にできてもかまいません。"),
+  );
+  const typeButtons = [["daily", "毎日つづける"], ["steps", "挑戦する"]].map(([key, label]) => el("button", {
+    type: "button", class: "choice wc-box-s-light type-choice", "aria-pressed": String(key === pickedType), "data-key": key,
+    onclick: () => { pickedType = key; mark(typeButtons, key); stepsField.hidden = key !== "steps"; },
+  }, label));
+
   async function submit(event) {
     event.preventDefault();
-    const input = { name: nameInput.value, icon: pickedIcon, flower: pickedFlower };
+    const input = { name: nameInput.value, icon: pickedIcon, flower: pickedFlower, type: pickedType };
+    if (pickedType === "steps") input.steps = stepInputs.map(({ input: i }) => i.value);
+    error.textContent = ""; stepsError.textContent = "";
     const problem = validateGoalInput(input);
     if (problem) {
-      error.textContent = problem;
-      nameInput.focus();
+      // ステップの問題なら、ステップの欄の下に出し、その欄へ移る
+      if (pickedType === "steps" && validateGoalInput({ ...input, type: "daily" }) === null) {
+        stepsError.textContent = problem;
+        (stepInputs.find(({ input: i }) => i.value.trim() === "")?.input ?? stepInputs[0].input).focus();
+      } else {
+        error.textContent = problem;
+        nameInput.focus();
+      }
       return;
     }
     const button = event.currentTarget.querySelector("button[type=submit]");
@@ -261,12 +369,27 @@ function renderNewGoal() {
       el("div", { class: "field" }, el("p", { class: "label" }, "まく種"), el("div", { class: "choices seeds" }, seedButtons)),
       el("div", { class: "field" },
         el("p", { class: "label" }, "目標タイプ"),
-        el("p", { class: "type-box wc-box-s-light" }, "毎日つづける"),
-        el("p", { class: "hint" }, "期限のある目標（達成型）は、あとの版で加えます"),
+        el("div", { class: "choices types" }, typeButtons),
+        el("p", { class: "hint" }, "毎日つづける：✓した日の合計で育つ。挑戦する：ステップが1つできるごとに育つ。タイプはあとから変えられません。"),
       ),
+      stepsField,
     ),
     el("div", { class: "submit-area" }, el("button", { type: "submit", class: "pill-btn wc-pill" }, "種をまく")),
   );
+}
+
+/** ステップの名前の入力欄を5つ作る（①〜⑤）。values を渡すと、その名前を入れておく */
+function stepNameInputs(values = []) {
+  const MARKS = ["①", "②", "③", "④", "⑤"];
+  return MARKS.slice(0, STEP_COUNT).map((m, i) => {
+    const input = el("input", {
+      id: `step-${i}`, class: "text-input wc-box-s-light", type: "text", maxlength: STEP_NAME_MAX, autocomplete: "off",
+      enterkeyhint: i < STEP_COUNT - 1 ? "next" : "done", "aria-label": `${i + 1}つ目のステップ`,
+      placeholder: i === 0 ? "例：二重跳び3回" : "",
+    });
+    input.value = values[i] ?? ""; // 値は属性ではなく value に入れる（文字としてそのまま入る）
+    return { input, row: el("div", { class: "step-input" }, el("span", { class: "step-no", "aria-hidden": "true" }, m), input) };
+  });
 }
 
 /** 選んだボタンだけ aria-pressed="true" にする（見た目も CSS で濃い枠に変わる） */
@@ -331,20 +454,24 @@ function renderGoalSettings(id) {
 
   const flower = findFlower(goal.flower);
   const total = totalDays(goal.id);
+  const isSteps = goal.type === "steps";
+  const stepInputs = isSteps ? stepNameInputs(goal.steps.map((s) => s.name)) : [];
+  const stepsError = el("p", { class: "error", role: "alert" });
 
   async function submit(event) {
     event.preventDefault();
     const button = event.currentTarget.querySelector("button[type=submit]");
     button.disabled = true;
     try {
-      await updateGoal(goal.id, { name: nameInput.value, icon: pickedIcon });
+      await updateGoal(goal.id, { name: nameInput.value, icon: pickedIcon, steps: isSteps ? stepInputs.map(({ input }) => input.value) : undefined });
       location.hash = "#/settings";
       alertBar("変更を保存しました");
     } catch (err) {
       console.error(err);
-      error.textContent = err.message || "保存できませんでした。もう一度押してください";
+      const message = err.message || "保存できませんでした。もう一度押してください";
       button.disabled = false;
-      nameInput.focus();
+      if (isSteps && message.includes("ステップ")) { stepsError.textContent = message; stepInputs[0].input.focus(); }
+      else { error.textContent = message; nameInput.focus(); }
     }
   }
 
@@ -353,7 +480,7 @@ function renderGoalSettings(id) {
     const bloomed = goalBloom(goal, listRecords()) !== null;
     const ok = await confirmDialog(
       "この目標を消しますか？",
-      `「${goal.name}」と、✓した記録${total}日分が消えます。${bloomed ? "図鑑からも消えます。" : ""}元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
+      `「${goal.name}」と、${isSteps ? `できたステップ${stepsDone(goal.steps)}つの記録` : `✓した記録${total}日分`}が消えます。${bloomed ? "図鑑からも消えます。" : ""}元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
       "消す",
     );
     if (!ok) return;
@@ -371,16 +498,26 @@ function renderGoalSettings(id) {
     el("div", { class: "form" },
       el("div", { class: "field" }, el("label", { for: "goal-name" }, "目標の名前"), nameInput, error),
       el("div", { class: "field" }, el("p", { class: "label" }, "アイコン"), el("div", { class: "choices icons" }, iconButtons)),
+      isSteps ? el("div", { class: "field" },
+        el("p", { class: "label" }, "ステップ"),
+        el("div", { class: "step-inputs" }, stepInputs.map(({ row }, i) => {
+          const d = goal.steps[i].doneOn;
+          row.append(el("span", { class: "step-done" }, d ? `${shortDate(d)}にできた` : ""));
+          return row;
+        })),
+        stepsError,
+        el("p", { class: "hint" }, "名前を変えても、できた日はそのまま残ります。できた・取り消しは、ホームの✓から。"),
+      ) : null,
       el("div", { class: "field" },
         el("p", { class: "label" }, "まいた種"),
         el("div", { class: "goal-facts wc-box-s-light" },
           el("img", { class: "seed-img small", src: flower.seedPick, alt: flower.label, width: 64, height: 64 }),
           el("div", {},
             el("p", {}, `${formatJa(goal.createdAt)}にまいた`),
-            el("p", {}, `✓した日：合計${total}日`),
+            el("p", {}, isSteps ? `挑戦する：ステップ ${stepsDone(goal.steps)}/${STEP_COUNT}` : `✓した日：合計${total}日`),
           ),
         ),
-        el("p", { class: "hint" }, "種は、あとから変えられません（育ってきた絵の流れが変わってしまうため）。"),
+        el("p", { class: "hint" }, "種と目標タイプは、あとから変えられません（育ってきた絵の流れが変わってしまうため）。"),
       ),
     ),
     el("div", { class: "submit-area" }, el("button", { type: "submit", class: "pill-btn wc-pill" }, "変更を保存")),

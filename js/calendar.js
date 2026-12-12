@@ -8,6 +8,7 @@ import { stageImage, STAGES } from "./flowers.js";
 import { growth } from "./growth.js";
 import { stamp as stampOf } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
+import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
 
 const LEFT = "M15 5L8 12l7 7";
 const RIGHT = "M9 5l7 7-7 7";
@@ -57,18 +58,29 @@ export function renderCalendar(onSaveFailed) {
     el("button", { type: "button", class: "icon-btn", "aria-label": "次の目標", onclick: () => moveGoal(1), disabled: goals.length < 2 }, icon(RIGHT)),
   );
 
-  // ---- 今の絵と日数 ----
+  // ---- 今の絵と日数（挑戦する目標は、今の絵とステップの数） ----
+  const isSteps = goal.type === "steps";
   const total = totalDays(goal.id);
   const g = growth(total);
   const doneToday = isDone(goal.id, today);
   const next = g.daysToNext === null ? "" : `${STAGES[g.stage + 1].name}まで あと${g.daysToNext}日`;
-  const picture = el("section", { class: "cal-picture", "aria-label": "今の絵" },
-    el("div", { class: "pic" },
-      el("img", { src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
-      el("span", { class: "cycle" }, `${g.cycle}周目`),
-    ),
-    el("p", { class: "days" }, el("strong", {}, String(g.day)), ` 日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
-  );
+  const stepStage = isSteps ? stepsDone(goal.steps) : 0;
+  const nextName = isSteps ? nextStep(goal.steps)?.name : null;
+  const picture = isSteps
+    ? el("section", { class: "cal-picture", "aria-label": "今の絵" },
+      el("div", { class: "pic" },
+        el("img", { src: stageImage(goal.flower, stepStage, false), alt: STAGES[stepStage].name, width: 200, height: 200 }),
+      ),
+      el("p", { class: "days" }, "ステップ ", el("strong", {}, String(stepStage)), `/${STEP_COUNT} · ${STAGES[stepStage].name}　`,
+        el("span", { class: "next" }, nextName ? `次：${nextName}` : "")),
+    )
+    : el("section", { class: "cal-picture", "aria-label": "今の絵" },
+      el("div", { class: "pic" },
+        el("img", { src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
+        el("span", { class: "cycle" }, `${g.cycle}周目`),
+      ),
+      el("p", { class: "days" }, el("strong", {}, String(g.day)), ` 日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
+    );
 
   // 横にスワイプして目標を切り替える（指を40px以上、横に動かしたとき）
   let startX = null, startY = null;
@@ -97,7 +109,9 @@ export function renderCalendar(onSaveFailed) {
         el("button", { type: "button", class: "icon-btn", "aria-label": "次の月", onclick: () => moveMonth(1) }, icon(RIGHT)),
       ),
       grid,
-      el("p", { class: "cal-hint" }, "輪のついた日は、押すと記録できます（2日前まで）。"),
+      el("p", { class: "cal-hint" }, isSteps
+        ? "ステップができた日に、その段階のスタンプが出ます。記録はホームの✓から。"
+        : "輪のついた日は、押すと記録できます（2日前まで）。"),
     ),
   );
 }
@@ -105,6 +119,7 @@ export function renderCalendar(onSaveFailed) {
 function dayCell(goal, key, today, onSaveFailed) {
   if (!key) return el("div", { class: "cell empty" });
   const num = fromKey(key).getDate();
+  if (goal.type === "steps") return stepsDayCell(goal, key, today, num);
   const done = isDone(goal.id, key);
   const editable = canRecord(key, today);
   let mark = null;
@@ -132,4 +147,18 @@ function dayCell(goal, key, today, onSaveFailed) {
 async function toggle(event, goalId, key, onSaveFailed) {
   event.currentTarget.disabled = true; // 二度押しを防ぐ
   try { await toggleDone(goalId, key); } catch (err) { onSaveFailed(err); }
+}
+
+/** 挑戦する目標の日のマス：ステップができた日だけ、その日の段階のスタンプ（ここでは押せない） */
+function stepsDayCell(goal, key, today, num) {
+  const names = goal.steps.filter((s) => s.doneOn === key).map((s) => s.name);
+  let mark = null;
+  if (names.length > 0) {
+    const stage = stepsDone(goal.steps, key);
+    mark = el("span", { role: "img", "aria-label": `${num}日：${names.join("・")}（${STAGES[stage].name}）` }, stampOf(goal.flower, stage));
+  }
+  return el("div", { class: `cell${key === today ? " today" : ""}${key > today ? " future" : ""}` },
+    el("span", { class: "num" }, String(num)),
+    mark,
+  );
 }
