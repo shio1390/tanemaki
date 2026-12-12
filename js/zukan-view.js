@@ -73,20 +73,32 @@ export function renderFlowerPage(key) {
       el("img", { src: stageImage(key, 5, false), alt: "", width: 200, height: 200 }),
       el("p", { class: "flower-name", "aria-hidden": "true" }, flower.name),
     ),
-    el("div", { class: "zukan-goals" }, entry.goals.map(({ goal, bloom }) => {
-      const times = bloom.blooms.length;
-      return el("section", { class: "zukan-goal wc-box", "aria-label": goal.name },
-        el("p", { class: "goal-head" },
-          icon(findIcon(goal.icon).d),
-          el("span", { class: "goal-name" }, goal.name),
-          el("span", { class: "times" }, `${times}回咲いた`),
-        ),
-        el("ol", { class: "stages" }, bloom.stageDates.map((date, i) => el("li", {},
-          el("span", { class: "pic" }, stageImg(key, i, zoom)),
-          el("span", { class: "stage-name" }, STAGE_LABELS[i]),
-          el("span", { class: "date" }, el("span", { class: "visually-hidden" }, `${STAGES[i].name}になった日 `), shortDate(date)),
-        ))),
+    // 目標タイプごとのまとまりに分ける（2026-12-11 しお決定）。片方が0なら、そのまとまりは出さない
+    ...[["daily", "毎日つづける"], ["steps", "挑戦する"]].map(([type, title]) => {
+      const list = entry.goals.filter(({ goal }) => (goal.type ?? "daily") === type);
+      if (list.length === 0) return null;
+      return el("section", { class: "zukan-type", "aria-label": title },
+        el("h2", { class: "zukan-type-title" }, title),
+        el("div", { class: "zukan-goals" }, list.map(({ goal, bloom }) => goalBlock(key, zoom, goal, bloom))),
       );
-    })),
+    }),
+  );
+}
+
+/** 1つの目標のまとまり：アイコンと名前、6段階の絵と日付。
+ *  挑戦する目標は、段階名の代わりにステップの名前（できた順）。咲くのは1回だけなので「〇回咲いた」は出さない */
+function goalBlock(key, zoom, goal, bloom) {
+  const isSteps = goal.type === "steps";
+  return el("section", { class: "zukan-goal wc-box", "aria-label": goal.name },
+    el("p", { class: "goal-head" },
+      icon(findIcon(goal.icon).d),
+      el("span", { class: "goal-name" }, goal.name),
+      isSteps ? null : el("span", { class: "times" }, `${bloom.blooms.length}回咲いた`),
+    ),
+    el("ol", { class: "stages" }, bloom.stageDates.map((date, i) => el("li", {},
+      el("span", { class: "pic" }, stageImg(key, i, zoom)),
+      el("span", { class: `stage-name${isSteps && i > 0 ? " step" : ""}` }, isSteps && i > 0 ? bloom.stepNames[i - 1] : STAGE_LABELS[i]),
+      el("span", { class: "date" }, el("span", { class: "visually-hidden" }, `${STAGES[i].name}になった日 `), shortDate(date)),
+    ))),
   );
 }

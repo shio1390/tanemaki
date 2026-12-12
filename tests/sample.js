@@ -32,7 +32,7 @@ async function addStepsSample(n, flower) {
   const id = `sample-${Date.now().toString(36)}`;
   try {
     await openDb();
-    await put("goals", { id, name: n >= 4 ? "見本：さかあがり" : "見本：ハヤブサ", icon: "shoe", type: "steps", flower, createdAt: addDays(today, -(n * 3 + 2)), status: "growing", order: Date.now(), steps });
+    await put("goals", { id, name: n >= 5 ? "見本：なわとびハヤブサ" : n >= 4 ? "見本：さかあがり" : "見本：ハヤブサ", icon: "shoe", type: "steps", flower, createdAt: addDays(today, -(n * 3 + 2)), status: "growing", order: Date.now(), steps });
     msg.textContent = `挑戦するの見本（ステップ${n}/5）を足しました。下のリンクからホームを開いてください。`;
   } catch (err) {
     msg.textContent = `足せませんでした：${err.message}`;
