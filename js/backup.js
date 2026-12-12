@@ -141,3 +141,15 @@ export function isDateKey(value) {
 function isPlainObject(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
+
+/**
+ * 読み込みの確認で見せる中身の数え方。
+ * checks＝✓の件数（日数ではない。同じ日に2つの目標に✓すると2件）、steps＝挑戦する目標のできたステップの数、latest＝最後に記録した日
+ * @param {{goals: object[], records: object[]}} data
+ */
+export function summarize(data) {
+  const checks = data.records.filter((r) => r.done).length;
+  const stepDays = data.goals.flatMap((g) => (g.steps ?? []).map((s) => s.doneOn).filter((d) => d !== null));
+  const dates = data.records.filter((r) => r.done).map((r) => r.date).concat(stepDays).sort();
+  return { goals: data.goals.length, checks, steps: stepDays.length, latest: dates.length ? dates[dates.length - 1] : null };
+}

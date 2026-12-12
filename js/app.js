@@ -5,8 +5,8 @@ import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
 import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords, setStepDone } from "./store.js";
 import { STEP_COUNT, STEP_NAME_MAX, stepsDone, nextStep } from "./steps.js";
-import { renderCalendar } from "./calendar.js";
-import { buildExport, exportFileName, parseImport, MAX_FILE_BYTES } from "./backup.js";
+import { renderCalendar, openGoalInCalendar } from "./calendar.js";
+import { buildExport, exportFileName, parseImport, summarize, MAX_FILE_BYTES } from "./backup.js";
 import { growth, bloomsAt } from "./growth.js";
 import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
@@ -41,13 +41,31 @@ function currentRoute() {
 
 function show() {
   const { name, param } = currentRoute();
+  shownDay = todayKey();
   const route = ROUTES[name];
   screen.replaceChildren(route.render(param));
+  fitTileNames();
   document.querySelectorAll(".tabbar a").forEach((a) => {
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
 }
+
+/**
+ * ホームのパネルの目標名：1行に入りきらないものだけ、字を小さくして2行にする（css の .tile .name.long）。
+ * 何文字で入りきらないかは画面の幅と字の形で変わるので、文字数ではなく実際の幅を測って決める
+ */
+function fitTileNames() {
+  for (const name of screen.querySelectorAll(".tile .name")) {
+    name.classList.remove("long");
+    const span = name.querySelector("span");
+    const oneLine = parseFloat(getComputedStyle(span).lineHeight) * 1.5;
+    if (span.scrollHeight > oneLine) name.classList.add("long");
+  }
+}
+// 同梱の書体（Zen Maru Gothic）が読み込み終わると字の幅が変わるので、測り直す
+document.fonts?.ready.then(fitTileNames);
+window.addEventListener("resize", fitTileNames); // 画面を横にしたときなど
 
 window.addEventListener("hashchange", () => {
   show();
@@ -56,11 +74,16 @@ window.addEventListener("hashchange", () => {
 subscribe(show); // データが変わったら描き直す
 document.addEventListener("tanemaki:rerender", show); // カレンダーで目標や月を切り替えたとき
 
-// 日付が変わったまま開きっぱなしのとき、アプリに戻ってきたら今日の日付で描き直す
+// 日付が変わったら、ホームとカレンダーを今日の日付で描き直す。
+// ・アプリに戻ってきたとき（visibilitychange）と、開きっぱなしで0時をまたいだとき（1分ごとに確かめる）
+// ・目標を作る画面や設定は描き直さない（入力の途中の文字が消えてしまうため）
 let shownDay = todayKey();
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && todayKey() !== shownDay) show();
-});
+function redrawIfDayChanged() {
+  if (document.visibilityState !== "visible" || todayKey() === shownDay) return;
+  if (["home", "calendar"].includes(currentRoute().name)) show();
+}
+document.addEventListener("visibilitychange", redrawIfDayChanged);
+setInterval(redrawIfDayChanged, 60 * 1000);
 
 // IndexedDB から読み込んでから、最初の画面を描く
 init().catch((err) => {
@@ -83,7 +106,6 @@ function alertBar(text) {
 // ---- ホーム ----
 function renderHome() {
   const today = todayKey();
-  shownDay = today;
   const goals = listGoals();
 
   const tiles = el("section", { class: "tiles", "aria-label": "今日の目標" },
@@ -123,9 +145,13 @@ function goalTile(goal, today) {
     "aria-pressed": String(done), "aria-label": `${goal.name}：今日の✓`,
     onclick: async (event) => {
       event.currentTarget.disabled = true; // 二度押しを防ぐ
+      // 押した瞬間の日付で記録する。画面を出したまま0時をまたいでも、前の日の✓を変えないため
+      // （例：12/31 に✓済みの画面を出したまま 1/1 0:01 に押す → 1/1 に✓がつく。12/31 は変わらない）
+      const day = todayKey();
+      const doneNow = isDone(goal.id, day);
       // この✓で合計が30日・60日…になるなら、花が咲く（✓を外すときは出さない）
-      if (!done && bloomsAt(totalDays(goal.id) + 1)) bloomingGoalId = goal.id;
-      try { await toggleDone(goal.id, today); } catch (err) { bloomingGoalId = null; saveFailed(err); show(); }
+      if (!doneNow && bloomsAt(totalDays(goal.id) + 1)) bloomingGoalId = goal.id;
+      try { await toggleDone(goal.id, day); } catch (err) { bloomingGoalId = null; saveFailed(err); show(); }
     },
   }, icon(CHECK));
   const blooming = bloomingGoalId === goal.id && done;
@@ -166,10 +192,24 @@ function weekRow(goal, today) {
       el("span", { class: `day-num${i === 0 ? " today" : ""}` }, String(fromKey(key).getDate())),
     ));
   }
-  return el("div", { class: "row wc-row" },
-    el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d, goal.name)),
+  return rowLink(goal,
     el("div", { class: "days" }, days),
     el("p", { class: "total" }, el("strong", {}, String(totalDays(goal.id))), "日"),
+  );
+}
+
+/**
+ * 7日の行の外側：並びは「アイコン・7日・合計」（目標名は出さない。2026-12-12 しお）。
+ * 行を押すと、その目標のカレンダーを今月で開く（長い目標名の全文もそこで読める）
+ */
+function rowLink(goal, middle, total) {
+  return el("a", {
+    class: "row wc-row", href: "#/calendar", "aria-label": `${goal.name}のカレンダーを開く`,
+    onclick: () => openGoalInCalendar(goal.id),
+  },
+    el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d)),
+    middle,
+    total,
   );
 }
 
@@ -208,9 +248,8 @@ function stepsTile(goal) {
 function stepsRow(goal) {
   const stage = stepsDone(goal.steps);
   const next = nextStep(goal.steps);
-  return el("div", { class: "row wc-row" },
-    el("span", { class: "row-icon" }, icon(findIcon(goal.icon).d, goal.name)),
-    el("p", { class: "next-step" }, next ? `次：${next.name}` : `${goal.name}`),
+  return rowLink(goal,
+    el("p", { class: "next-step" }, next ? `次：${next.name}` : ""),
     el("p", { class: "total" }, el("strong", {}, String(stage)), `/${STEP_COUNT}`),
   );
 }
@@ -220,7 +259,6 @@ function stepsRow(goal) {
  * 済んだものを押すと、確かめてから取り消す（押しまちがいの直し用）
  */
 function openStepSheet(goal) {
-  const today = todayKey();
   const dialog = el("dialog", { class: "step-sheet wc-box", "aria-label": `${goal.name}のステップ` },
     el("p", { class: "sheet-goal" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
     el("h2", {}, "どのステップができた？"),
@@ -244,7 +282,7 @@ function openStepSheet(goal) {
       return;
     }
     growingGoalId = goal.id;
-    try { await setStepDone(goal.id, index, true, today); } catch (err) { growingGoalId = null; saveFailed(err); show(); }
+    try { await setStepDone(goal.id, index, true, todayKey()); } catch (err) { growingGoalId = null; saveFailed(err); show(); }
   }
   dialog.addEventListener("close", () => dialog.remove());
   document.body.appendChild(dialog);
@@ -543,10 +581,14 @@ function dataSection() {
     try {
       if (file.size > MAX_FILE_BYTES) throw new Error("ファイルが大きすぎます");
       const data = parseImport(await file.text()); // 中身を確かめる（形が違えばここで止まる）
-      const now = snapshot();
+      // ✓は「日数」ではなく件数で数える（同じ日に2つの目標に✓すると2件）。最後に記録した日も並べ、古いファイルに気づけるようにする
+      const describe = (d) => {
+        const { goals, checks, steps, latest } = summarize(d);
+        return `目標${goals}個・✓${checks}件${steps > 0 ? `・できたステップ${steps}つ` : ""}・最後の記録 ${latest ? formatJa(latest) : "なし"}`;
+      };
       const ok = await confirmDialog(
         "読み込んで上書きしますか？",
-        `ファイルの中身：目標${data.goals.length}個・記録${data.records.length}日分\n今のデータ（目標${now.goals.length}個・記録${now.records.length}日分）は置きかわり、元に戻せません。`,
+        `ファイルの中身：${describe(data)}\n今のデータ：${describe(snapshot())}\n今のデータは置きかわり、元に戻せません。残しておきたいときは、先に「書き出す」で保存してください。`,
         "上書きする",
       );
       if (!ok) { status.textContent = "読み込みをやめました"; return; }
