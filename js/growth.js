@@ -30,3 +30,16 @@ export function growth(total) {
 export function bloomsAt(total) {
   return total > 0 && growth(total).stage === STAGE_STARTS.length - 1;
 }
+
+/**
+ * 合計が before 日から after 日に変わったとき、絵が次の段階へ育ったか。育ったら新しい段階（1〜5）、育っていなければ null。
+ * ホームやカレンダーで「育つ瞬間」の大きな演出を出すかどうかに使う（js/grow-show.js）。
+ * ・✓を外して減ったときは出さない
+ * ・花（30日）のあと、次の周の種（31日）に戻るときも出さない（育ったのではないため）
+ */
+export function grewTo(before, after) {
+  if (after <= before) return null;
+  const from = growth(before).stage;
+  const to = growth(after).stage;
+  return to > from ? to : null;
+}
