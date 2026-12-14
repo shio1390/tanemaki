@@ -280,7 +280,8 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 
 /* ---- 育つ瞬間の大きな演出（js/grow-show.js。ホーム・カレンダーで次の段階へ育ったときだけ） ----
    画面いっぱいに絵を大きく出し、前の段階の絵から新しい段階の絵へ、ゆっくり入れ替わる（シルエットは挟まない。2026-12-15 しお）。
-   後ろはその花の色の淡いにじみ（花ごとの色）。花が咲いたときは、にじみを濃く大きく。
+   新しい絵が出るときに、絵の下に育ったあとの数「合計 7 日」を出す（前の数は出さない。2026-12-15 しお）。
+   後ろの花の色のにじみは、花が咲いたときだけ（葉やつぼみは色がつくとぼんやりするので白い紙のまま。2026-12-15 しお）。
    言葉は出さない（褒めない約束）。押すとすぐ閉じる。約5秒で自然に消える（SHOW_MS と合わせる）。
    演出が消えてから、下のホームやカレンダーの絵が新しい段階に変わる（.arrive） */
 .tile .art { position: relative; z-index: 1; }
@@ -289,7 +290,7 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .grow-show[data-flower="sweetpea"]     { --glow: #F2D3D9; }
 .grow-show {
   position: fixed; inset: 0; z-index: 50;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   background: rgba(253, 252, 248, 0.94); /* 紙の色で、下の画面をうっすら隠す */
   -webkit-tap-highlight-color: transparent; cursor: pointer;
   animation: gs-in .6s ease-out both;
@@ -299,11 +300,13 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .gs-stage { position: relative; width: min(80vw, 60vh, 420px); aspect-ratio: 1 / 1; }
 .gs-art { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gs-glow {
-  position: absolute; inset: 4%; border-radius: 50%;
+  position: absolute; inset: -6%; border-radius: 50%;
   background: radial-gradient(circle closest-side, var(--glow, #F2D3D9) 0%, var(--glow, #F2D3D9) 50%, transparent 100%);
-  opacity: 0; animation: gs-glow 5s ease-in-out both;
+  opacity: 0; animation: gs-glow-bloom 5s ease-in-out both;
 }
-.grow-show.bloomed .gs-glow { inset: -6%; animation-name: gs-glow-bloom; }
+/* 絵の下の数（例：合計 7 日）。新しい絵と同じ動き（.gs-new）で現れる */
+.gs-count { margin: 0; height: 40px; text-align: center; font-size: 17px; color: var(--fg); }
+.gs-count strong { font-size: 30px; margin: 0 2px; }
 .gs-old { animation: gs-old 5s ease-in-out both; }
 .gs-new { animation: gs-new 5s ease-in-out both; }
 
@@ -324,11 +327,6 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
   84%     { transform: scale(1); }
   100%    { opacity: 1; filter: blur(0); transform: scale(1); }
 }
-@keyframes gs-glow {
-  0%, 30% { opacity: 0; transform: scale(.6); }
-  70%     { opacity: .7; transform: scale(1); }
-  100%    { opacity: .5; transform: scale(1.05); }
-}
 @keyframes gs-glow-bloom {
   0%, 30% { opacity: 0; transform: scale(.6); }
   70%     { opacity: 1; transform: scale(1.05); }
@@ -347,7 +345,7 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 @media (prefers-reduced-motion: reduce) {
   .gs-old { animation-name: gs-old-calm; }
   .gs-new { animation-name: gs-new-calm; }
-  .gs-glow, .grow-show.bloomed .gs-glow { animation-name: gs-glow-calm; }
+  .gs-glow { animation-name: gs-glow-calm; }
   .arrive { animation: none; }
 }
 @keyframes gs-old-calm { 0%, 30% { opacity: 1; } 64%, 100% { opacity: 0; } }
