@@ -153,7 +153,8 @@ function goalTile(goal, today) {
       // この✓で次の段階へ育つなら、大きな演出を出す（✓を外すときは出さない。js/grow-show.js）
       const before = totalDays(goal.id);
       const to = doneNow ? null : grewTo(before, before + 1);
-      const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to);
+      const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to,
+        { after: before + 1, prefix: "合計 ", suffix: " 日" });
       try {
         await toggleDone(goal.id, day);
         growing?.show();
@@ -262,7 +263,8 @@ function openStepSheet(goal) {
     }
     // ステップが1つできるたびに1段階育つので、毎回大きな演出を出す（js/grow-show.js）
     const from = stepsDone(goal.steps);
-    const growing = prepareGrowth(goal.id, goal.flower, from, from + 1);
+    const growing = prepareGrowth(goal.id, goal.flower, from, from + 1,
+      { after: from + 1, prefix: "ステップ ", suffix: `/${STEP_COUNT}` });
     try {
       await setStepDone(goal.id, index, true, todayKey());
       growing.show();

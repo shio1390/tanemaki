@@ -1,8 +1,9 @@
 // 育つ瞬間の大きな演出。
 // ホームの✓・カレンダーのマス・挑戦する目標のステップで、絵が次の段階へ育ったときだけ、
 // 画面いっぱいに絵を大きく出して「前の段階の絵 → 新しい段階の絵」とゆっくり育つ様子を見せる（シルエットは挟まない。2026-12-15 しお）。
-// 褒める言葉は出さない約束なので、目に見えるのは絵と、後ろの花の色のにじみだけ（docs/design.md「育つ瞬間の演出」）。
-// 花が咲いたとき（花の段階）は、にじみを少し濃く大きくする。
+// 新しい段階の絵が出るときに、絵の下に「合計 7 日」のように育ったあとの数を出す（前の数は出さない。2026-12-15 しお）。
+// 褒める言葉は出さない約束なので、出すのは絵と数だけ（docs/design.md「育つ瞬間の演出」）。
+// 後ろの色のにじみは、花が咲いたときだけ。葉やつぼみは、色がつくと絵がぼんやりするので白い紙のまま（2026-12-15 しお）。
 //
 // 順番：演出が出ているあいだは、下のホームやカレンダーの絵を描き直さない。
 // 演出が消えてから描き直し、そこで絵が新しい段階に変わる（2026-12-15 しお「アニメーションのあとで絵が変わる順番」）。
@@ -38,9 +39,10 @@ export function takeArrived(goalId) {
 /**
  * ✓を押した瞬間に呼ぶ。絵を先に読み込み、描き直しを待たせはじめる
  * （保存より先に呼ぶこと。保存が終わるとすぐ描き直しが起きるため）
+ * @param {{ after: number, prefix: string, suffix: string }} count 絵の下に出す、育ったあとの数（例：合計 7 日）
  * @returns {{ show: () => Promise<void>, cancel: () => void }} 保存できたら show、失敗したら cancel
  */
-export function prepareGrowth(goalId, flowerKey, from, to) {
+export function prepareGrowth(goalId, flowerKey, from, to, count) {
   holding = true;
   const srcs = [stageImage(flowerKey, from, false), stageImage(flowerKey, to, false)];
   const loading = Promise.all(srcs.map((src) => {
@@ -52,7 +54,7 @@ export function prepareGrowth(goalId, flowerKey, from, to) {
   return {
     show: async () => {
       await Promise.race([loading, timeout]);
-      showGrowth(goalId, flowerKey, from, to);
+      showGrowth(goalId, flowerKey, from, to, count);
     },
     cancel: release,
   };
@@ -67,19 +69,21 @@ function release() {
 }
 
 /** 演出を出す。from・to は段階（0＝種〜5＝花） */
-function showGrowth(goalId, flowerKey, from, to) {
+function showGrowth(goalId, flowerKey, from, to, count) {
   document.querySelector(".grow-show")?.remove(); // 続けて押したときは前のものを消す
   const bloomed = to === STAGES.length - 1;
+  // 数は計算した値だけを textContent で入れる（el() の中身は文字として入る）
   const img = (cls, src) => el("img", { class: `gs-art ${cls}`, src, alt: "", width: 600, height: 600, draggable: "false" });
   const layer = el("div", {
     class: `grow-show${bloomed ? " bloomed" : ""}`, "data-flower": flowerKey,
     onclick: () => close(),
   },
     el("div", { class: "gs-stage", "aria-hidden": "true" },
-      el("span", { class: "gs-glow" }),
+      bloomed ? el("span", { class: "gs-glow" }) : null,
       img("gs-old", stageImage(flowerKey, from, false)),
       img("gs-new", stageImage(flowerKey, to, false)),
     ),
+    el("p", { class: "gs-count gs-new", "aria-hidden": "true" }, count.prefix, el("strong", {}, String(count.after)), count.suffix),
     // 画面の読み上げ（VoiceOver）にだけ伝える。花の名前は出さない約束なので、段階の名前だけ
     el("p", { class: "visually-hidden", role: "status" }, bloomed ? "花が咲きました" : `${STAGES[to].name}に育ちました`),
   );

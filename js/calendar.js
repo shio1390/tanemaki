@@ -172,7 +172,8 @@ async function toggle(event, goal, key, onSaveFailed) {
   // 例：合計6日（芽）のとき、昨日のマスを押して7日になる → 葉に育つ
   const before = totalDays(goal.id);
   const to = isDone(goal.id, key) ? null : grewTo(before, before + 1);
-  const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to);
+  const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to,
+    { after: before + 1, prefix: "合計 ", suffix: " 日" });
   try {
     await toggleDone(goal.id, key);
     growing?.show();
