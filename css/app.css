@@ -199,7 +199,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .tile .check svg { width: 22px; height: 22px; stroke-width: 2.6; }
 /* ✓は絵より手前に置き、飾りの絵はタップを受け取らない（絵の透明な部分が✓を隠して押せなくなるのを防ぐ） */
 .tile .check { z-index: 2; }
-.tile .art, .tile .art-stack { pointer-events: none; }
+.tile .art { pointer-events: none; }
 .tile .check:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
 
 /* ---- 7日の行のスタンプ ---- */
@@ -278,39 +278,81 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .backup-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .backup-buttons .data-btn { min-height: 44px; font-size: 14px; }
 
-/* ---- ホーム：花が咲いたときの小さな演出（✓で合計30日・60日…になった瞬間に1回だけ） ----
-   絵の後ろが、その花の色の淡いにじみでぼんやり光り、ゆっくり消える。
-   色は花ごと（それぞれの花の絵から拾った淡い色）。花びらが舞う案は水彩と合わないので外した（2026-12-11 しお） */
-.tile[data-flower="alstroemeria"] { --glow: #F6E9A6; }
-.tile[data-flower="gerbera"]      { --glow: #F4C9BC; }
-.tile[data-flower="sweetpea"]     { --glow: #F2D3D9; }
+/* ---- 育つ瞬間の大きな演出（js/grow-show.js。ホーム・カレンダーで次の段階へ育ったときだけ） ----
+   画面いっぱいに絵を大きく出し、前の段階の絵から新しい段階の絵へ、ゆっくり入れ替わる（シルエットは挟まない。2026-12-15 しお）。
+   後ろはその花の色の淡いにじみ（花ごとの色）。花が咲いたときは、にじみを濃く大きく。
+   言葉は出さない（褒めない約束）。押すとすぐ閉じる。約5秒で自然に消える（SHOW_MS と合わせる）。
+   演出が消えてから、下のホームやカレンダーの絵が新しい段階に変わる（.arrive） */
 .tile .art { position: relative; z-index: 1; }
-.bloom { position: absolute; left: 50%; top: 12px; width: 112px; height: 112px; margin-left: -56px; pointer-events: none; }
-.bloom-wash {
-  position: absolute; inset: -8px; z-index: 0; border-radius: 50%;
-  /* 水彩のにじみのように、まん中は淡く、ふちに向かって消える */
-  background: radial-gradient(circle closest-side, var(--glow, #F2D3D9) 0%, var(--glow, #F2D3D9) 55%, transparent 100%);
-  opacity: 0; animation: bloom-wash 3s ease-out forwards;
+.grow-show[data-flower="alstroemeria"] { --glow: #F6E9A6; }
+.grow-show[data-flower="gerbera"]      { --glow: #F4C9BC; }
+.grow-show[data-flower="sweetpea"]     { --glow: #F2D3D9; }
+.grow-show {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(253, 252, 248, 0.94); /* 紙の色で、下の画面をうっすら隠す */
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+  animation: gs-in .6s ease-out both;
 }
-.tile.blooming .art { animation: bloom-art 1.1s cubic-bezier(.2, .8, .3, 1.2) both; }
+.grow-show.closing { animation: gs-out .7s ease-in both; }
+/* 絵の大きさ：iPhone では画面の幅の約8割、iPad や PC では 420px まで */
+.gs-stage { position: relative; width: min(80vw, 60vh, 420px); aspect-ratio: 1 / 1; }
+.gs-art { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gs-glow {
+  position: absolute; inset: 4%; border-radius: 50%;
+  background: radial-gradient(circle closest-side, var(--glow, #F2D3D9) 0%, var(--glow, #F2D3D9) 50%, transparent 100%);
+  opacity: 0; animation: gs-glow 5s ease-in-out both;
+}
+.grow-show.bloomed .gs-glow { inset: -6%; animation-name: gs-glow-bloom; }
+.gs-old { animation: gs-old 5s ease-in-out both; }
+.gs-new { animation: gs-new 5s ease-in-out both; }
 
-@keyframes bloom-wash {
-  0%   { opacity: 0;  transform: scale(.5); }
-  30%  { opacity: .9; transform: scale(1); }
-  60%  { opacity: .8; transform: scale(1.1); }
-  100% { opacity: 0;  transform: scale(1.2); }
+@keyframes gs-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gs-out { from { opacity: 1; } to { opacity: 0; } }
+/* 0〜0.8秒：前の段階の絵がふわっと大きく出る → 1.5秒までそのまま → 3.2秒にかけて、にじむように消える */
+@keyframes gs-old {
+  0%   { opacity: 0; transform: scale(.8); }
+  16%  { opacity: 1; transform: scale(1); }
+  30%  { opacity: 1; transform: scale(1); filter: blur(0); }
+  64%  { opacity: 0; transform: scale(.98); filter: blur(3px); }
+  100% { opacity: 0; }
 }
-@keyframes bloom-art {
-  0%   { transform: scale(.82); opacity: .5; }
-  100% { transform: scale(1);   opacity: 1; }
+/* 1.5〜3.4秒：新しい段階の絵が、ぼかしがとれながら少しずつ現れる → 最後までそのまま */
+@keyframes gs-new {
+  0%, 30% { opacity: 0; filter: blur(5px); transform: scale(.97); }
+  68%     { opacity: 1; filter: blur(0); transform: scale(1.02); }
+  84%     { transform: scale(1); }
+  100%    { opacity: 1; filter: blur(0); transform: scale(1); }
 }
+@keyframes gs-glow {
+  0%, 30% { opacity: 0; transform: scale(.6); }
+  70%     { opacity: .7; transform: scale(1); }
+  100%    { opacity: .5; transform: scale(1.05); }
+}
+@keyframes gs-glow-bloom {
+  0%, 30% { opacity: 0; transform: scale(.6); }
+  70%     { opacity: 1; transform: scale(1.05); }
+  100%    { opacity: .8; transform: scale(1.12); }
+}
+/* 演出のあと、ホームやカレンダーの絵が新しい段階に変わるとき：その場で静かに浮かび上がる（約0.8秒） */
+.arrive { animation: gs-arrive .8s ease-out both; }
+@keyframes gs-arrive { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+
+/* 今日✓すると次の段階へ育つ日だけ、✓の輪の色を少し変える（2026-12-15 しお。使ってみて、わかった方がよいか確かめる）。
+   ふだんの緑の輪と✓を、淡い山吹色に寄せる */
+.wc-ring.grows { filter: hue-rotate(-45deg) saturate(2.2) brightness(1.2); }
+
 /* 「動きを減らす」設定の端末（iPhone：設定 > アクセシビリティ > 動作 > 視差効果を減らす）では、
-   大きさを変えずに、光が静かに出て消えるだけにする */
+   大きさやぼかしを変えずに、前の絵から新しい絵へ静かに入れ替わるだけにする */
 @media (prefers-reduced-motion: reduce) {
-  .tile.blooming .art { animation: none; }
-  .bloom-wash { animation: bloom-fade 3s ease-out forwards; }
+  .gs-old { animation-name: gs-old-calm; }
+  .gs-new { animation-name: gs-new-calm; }
+  .gs-glow, .grow-show.bloomed .gs-glow { animation-name: gs-glow-calm; }
+  .arrive { animation: none; }
 }
-@keyframes bloom-fade { 0% { opacity: 0; } 30% { opacity: .8; } 100% { opacity: 0; } }
+@keyframes gs-old-calm { 0%, 30% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes gs-new-calm { 0%, 30% { opacity: 0; } 64%, 100% { opacity: 1; } }
+@keyframes gs-glow-calm { 0%, 30% { opacity: 0; } 64%, 100% { opacity: .6; } }
 
 /* 見た目には出さず、画面の読み上げ（VoiceOver）にだけ伝える文字 */
 .visually-hidden {
@@ -373,19 +415,6 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 }
 /* ホームの行：7日のスタンプの代わりに「次：〇〇」 */
 .row .next-step { flex-grow: 1; margin: 0; min-width: 0; font-size: 14px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 0; }
-
-/* ステップを選んだあと：次の段階のシルエットを上に重ね、にじむように消して絵を見せる（約1秒） */
-.art-stack { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
-.art-stack .art { position: absolute; inset: 0; }
-.art-stack .sil { z-index: 2; }
-.grow-in .art:not(.sil) { animation: grow-art 1.2s ease-in-out both; }
-.grow-in .sil { animation: grow-sil 1.2s ease-in-out both; }
-@keyframes grow-art { 0%, 25% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: blur(0); } }
-@keyframes grow-sil { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .grow-in .art:not(.sil), .grow-in .sil { animation: none; }
-  .grow-in .sil { opacity: 0; }
-}
 
 /* ステップの一覧（下から出る小さな画面） */
 dialog.step-sheet {

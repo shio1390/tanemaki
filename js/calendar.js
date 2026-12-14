@@ -5,7 +5,8 @@ import { el, icon } from "./dom.js";
 import { todayKey, fromKey, monthWeeks } from "./date.js";
 import { findIcon } from "./icons.js";
 import { stageImage, STAGES } from "./flowers.js";
-import { growth } from "./growth.js";
+import { growth, grewTo } from "./growth.js";
+import { prepareGrowth, takeArrived } from "./grow-show.js";
 import { stamp as stampOf } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
@@ -80,14 +81,14 @@ export function renderCalendar(onSaveFailed) {
   const picture = isSteps
     ? el("section", { class: "cal-picture", "aria-label": "今の絵" },
       el("div", { class: "pic" },
-        el("img", { src: stageImage(goal.flower, stepStage, false), alt: STAGES[stepStage].name, width: 200, height: 200 }),
+        el("img", { class: takeArrived(goal.id) ? "arrive" : null, src: stageImage(goal.flower, stepStage, false), alt: STAGES[stepStage].name, width: 200, height: 200 }),
       ),
       el("p", { class: "days" }, "ステップ ", el("strong", {}, String(stepStage)), `/${STEP_COUNT} · ${STAGES[stepStage].name}　`,
         el("span", { class: "next" }, nextName ? `次：${nextName}` : "")),
     )
     : el("section", { class: "cal-picture", "aria-label": "今の絵" },
       el("div", { class: "pic" },
-        el("img", { src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
+        el("img", { class: takeArrived(goal.id) ? "arrive" : null, src: stageImage(goal.flower, g.stage, !doneToday), alt: STAGES[g.stage].name, width: 200, height: 200 }),
         el("span", { class: "cycle" }, `${g.cycle}周目`),
       ),
       // 合計の日数と、今の周の中の日数を並べる（例：合計31日・2周目の1日目）
@@ -147,14 +148,15 @@ function dayCell(goal, key, today, onSaveFailed) {
     label = STAGES[stage].name;
     mark = stampOf(goal.flower, stage);
   } else if (editable) {
-    mark = el("span", { class: "ring wc-ring" });
+    // ✓すると次の段階へ育つ日は、輪の色を少し変える（design.md「育つ日の✓」。押せる日はどれも合計が1日ふえるので、そろって同じ）
+    mark = el("span", { class: `ring wc-ring${grewTo(totalDays(goal.id), totalDays(goal.id) + 1) !== null ? " grows" : ""}` });
   }
   // 2日前までは、マスのどこを押しても記録をつけたり外したりできる（日付の数字を押してもよい）
   if (editable) {
     return el("button", {
       type: "button", class: `${cls} cell-btn`, "aria-pressed": String(done),
       "aria-label": done ? `${num}日：${label}（押すと✓を外す）` : key === today ? `${num}日（今日）を記録する` : `${num}日の記録をあとからつける`,
-      onclick: (e) => toggle(e, goal.id, key, onSaveFailed),
+      onclick: (e) => toggle(e, goal, key, onSaveFailed),
     }, numEl, mark);
   }
   return el("div", { class: cls },
@@ -163,12 +165,19 @@ function dayCell(goal, key, today, onSaveFailed) {
   );
 }
 
-async function toggle(event, goalId, key, onSaveFailed) {
+async function toggle(event, goal, key, onSaveFailed) {
   const button = event.currentTarget; // await のあとは event.currentTarget が空になるので先に取っておく
   button.disabled = true; // 二度押しを防ぐ
+  // この✓で上の大きな絵（今の段階）が次の段階へ育つなら、大きな演出を出す（✓を外すときは出さない。js/grow-show.js）
+  // 例：合計6日（芽）のとき、昨日のマスを押して7日になる → 葉に育つ
+  const before = totalDays(goal.id);
+  const to = isDone(goal.id, key) ? null : grewTo(before, before + 1);
+  const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to);
   try {
-    await toggleDone(goalId, key);
+    await toggleDone(goal.id, key);
+    growing?.show();
   } catch (err) {
+    growing?.cancel();
     button.disabled = false; // 失敗したら、その場でもう一度押せるように戻す
     onSaveFailed(err);
   }

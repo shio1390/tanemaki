@@ -7,7 +7,8 @@ import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDon
 import { STEP_COUNT, STEP_NAME_MAX, stepsDone, nextStep } from "./steps.js";
 import { renderCalendar, openGoalInCalendar } from "./calendar.js";
 import { buildExport, exportFileName, parseImport, summarize, MAX_FILE_BYTES } from "./backup.js";
-import { growth, bloomsAt } from "./growth.js";
+import { growth, grewTo } from "./growth.js";
+import { prepareGrowth, renderUnlessGrowing, takeArrived } from "./grow-show.js";
 import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
 import { renderZukan, renderFlowerPage } from "./zukan-view.js";
@@ -71,7 +72,7 @@ window.addEventListener("hashchange", () => {
   show();
   window.scrollTo(0, 0);
 });
-subscribe(show); // データが変わったら描き直す
+subscribe(() => renderUnlessGrowing(show)); // データが変わったら描き直す（育つ演出のあいだは、演出が消えてから）
 document.addEventListener("tanemaki:rerender", show); // カレンダーで目標や月を切り替えたとき
 
 // 日付が変わったら、ホームとカレンダーを今日の日付で描き直す。
@@ -128,20 +129,20 @@ function renderHome() {
   );
 }
 
-// 花が咲いた目標の番号。✓を押したときに入れ、描き直したホームで1回だけ演出を出して空にする
-let bloomingGoalId = null;
-
 function goalTile(goal, today) {
   // 段階は保存せず、✓の合計日数から毎回計算する
   const done = isDone(goal.id, today);
-  const { stage } = growth(totalDays(goal.id));
+  const total = totalDays(goal.id);
+  const { stage } = growth(total);
+  // 今日✓すると次の段階へ育つ日は、✓の輪の色を少し変える（design.md「育つ日の✓」）
+  const growsToday = !done && grewTo(total, total + 1) !== null;
   // ✓前は今の段階の水彩シルエット、✓後は本来のイラスト（design.md「✓前のシルエット」）
   const art = el("img", {
-    class: "art", src: stageImage(goal.flower, stage, !done), width: 112, height: 112,
+    class: `art${takeArrived(goal.id) ? " arrive" : ""}`, src: stageImage(goal.flower, stage, !done), width: 112, height: 112,
     alt: `${STAGES[stage].name}${done ? "" : "（今日はまだ）"}`,
   });
   const badge = el("button", {
-    type: "button", class: `check ${done ? "wc-dot on" : "wc-ring"}`,
+    type: "button", class: `check ${done ? "wc-dot on" : `wc-ring${growsToday ? " grows" : ""}`}`,
     "aria-pressed": String(done), "aria-label": `${goal.name}：今日の✓`,
     onclick: async (event) => {
       event.currentTarget.disabled = true; // 二度押しを防ぐ
@@ -149,31 +150,20 @@ function goalTile(goal, today) {
       // （例：12/31 に✓済みの画面を出したまま 1/1 0:01 に押す → 1/1 に✓がつく。12/31 は変わらない）
       const day = todayKey();
       const doneNow = isDone(goal.id, day);
-      // この✓で合計が30日・60日…になるなら、花が咲く（✓を外すときは出さない）
-      if (!doneNow && bloomsAt(totalDays(goal.id) + 1)) bloomingGoalId = goal.id;
-      try { await toggleDone(goal.id, day); } catch (err) { bloomingGoalId = null; saveFailed(err); show(); }
+      // この✓で次の段階へ育つなら、大きな演出を出す（✓を外すときは出さない。js/grow-show.js）
+      const before = totalDays(goal.id);
+      const to = doneNow ? null : grewTo(before, before + 1);
+      const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to);
+      try {
+        await toggleDone(goal.id, day);
+        growing?.show();
+      } catch (err) { growing?.cancel(); saveFailed(err); show(); }
     },
   }, icon(CHECK));
-  const blooming = bloomingGoalId === goal.id && done;
-  if (blooming) bloomingGoalId = null; // 1回だけ
-  return el("div", { class: `tile wc-tile${blooming ? " blooming" : ""}`, "data-flower": goal.flower },
-    blooming ? bloomEffect() : null,
+  return el("div", { class: "tile wc-tile", "data-flower": goal.flower },
     art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
     badge,
-  );
-}
-
-/**
- * 花が咲いたときの小さな演出（CSS の .blooming で動く）。
- * 褒める言葉は出さない約束なので、目に見えるのは「絵の後ろが花の色でぼんやり光って消える」動きだけ
- * （花びらが舞う案は、水彩の絵と比べて違和感があったので外した。2026-12-11 しお）。
- * 画面の読み上げを使う人には「花が咲きました」とだけ伝える（見た目には出ない）
- */
-function bloomEffect() {
-  return el("div", { class: "bloom" },
-    el("span", { class: "bloom-wash", "aria-hidden": "true" }),
-    el("span", { class: "visually-hidden", role: "status" }, "花が咲きました"),
   );
 }
 
@@ -217,28 +207,17 @@ function rowLink(goal, middle, total) {
 // ふだんは今の段階のイラスト（できたことは消えないので、シルエットに戻さない）。
 // ✓は「今日やったか」ではなく、いつでも押せる輪。押すとステップの一覧が出て、できたものを選ぶ。
 
-// ステップを選んだ直後の目標の番号。描き直したホームで1回だけ「シルエット → 絵」の演出を出して空にする
-let growingGoalId = null;
-
 function stepsTile(goal) {
   const stage = stepsDone(goal.steps);
   const bloomed = stage === STEP_COUNT;
-  const growing = growingGoalId === goal.id;
-  if (growing) growingGoalId = null; // 1回だけ
-  const art = el("img", { class: "art", src: stageImage(goal.flower, stage, false), width: 112, height: 112, alt: STAGES[stage].name });
-  // 演出：選んだ段階のシルエットを上に重ね、にじむように消して絵を見せる（css の .grow-in）
-  const picture = growing && !bloomed
-    ? el("div", { class: "art-stack grow-in" }, art, el("img", { class: "art sil", src: stageImage(goal.flower, stage, true), width: 112, height: 112, alt: "" }))
-    : art;
-  const blooming = growing && bloomed;
+  const art = el("img", { class: `art${takeArrived(goal.id) ? " arrive" : ""}`, src: stageImage(goal.flower, stage, false), width: 112, height: 112, alt: STAGES[stage].name });
   // 咲いたら完成。✓は出さない（一覧は設定の目標のページで見られる）
   const badge = bloomed ? null : el("button", {
     type: "button", class: "check wc-ring", "aria-label": `${goal.name}：できたステップを選ぶ`,
     onclick: () => openStepSheet(goal),
   }, icon(CHECK));
-  return el("div", { class: `tile wc-tile${blooming ? " blooming" : ""}`, "data-flower": goal.flower },
-    blooming ? bloomEffect() : null,
-    picture,
+  return el("div", { class: "tile wc-tile", "data-flower": goal.flower },
+    art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
     el("span", { class: "step-count", "aria-label": `ステップ ${stage}/${STEP_COUNT}` }, `${stage}/${STEP_COUNT}`),
     badge,
@@ -281,8 +260,13 @@ function openStepSheet(goal) {
       try { await setStepDone(goal.id, index, false); } catch (err) { saveFailed(err); }
       return;
     }
-    growingGoalId = goal.id;
-    try { await setStepDone(goal.id, index, true, todayKey()); } catch (err) { growingGoalId = null; saveFailed(err); show(); }
+    // ステップが1つできるたびに1段階育つので、毎回大きな演出を出す（js/grow-show.js）
+    const from = stepsDone(goal.steps);
+    const growing = prepareGrowth(goal.id, goal.flower, from, from + 1);
+    try {
+      await setStepDone(goal.id, index, true, todayKey());
+      growing.show();
+    } catch (err) { growing.cancel(); saveFailed(err); show(); }
   }
   dialog.addEventListener("close", () => dialog.remove());
   document.body.appendChild(dialog);
