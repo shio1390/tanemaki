@@ -5,7 +5,8 @@ import { ICONS, findIcon } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
 import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords, setStepDone } from "./store.js";
 import { STEP_COUNT, STEP_NAME_MAX, stepsDone, nextStep } from "./steps.js";
-import { renderCalendar, openGoalInCalendar } from "./calendar.js";
+import { renderCalendar, openGoalInCalendar, calendarImages } from "./calendar.js";
+import { warm, imagesReady } from "./preload.js";
 import { buildExport, exportFileName, parseImport, summarize, MAX_FILE_BYTES } from "./backup.js";
 import { growth, grewTo } from "./growth.js";
 import { prepareGrowth, renderUnlessGrowing, takeArrived } from "./grow-show.js";
@@ -41,13 +42,35 @@ function currentRoute() {
 }
 
 function show() {
+  latestShow++;
+  putOnScreen(buildScreen());
+}
+
+// カレンダーで目標や月を切り替えたとき：新しい画面の絵がそろってから入れ替える（絵がちらつかないように。js/preload.js）。
+// 絵は起動したときに先読みしてあるので、ふだんは待たずにすぐ入れ替わる。読めていないときも最大 0.3 秒で入れ替える
+const WAIT_IMAGES_MS = 300;
+let latestShow = 0; // 何回目の描き直しか。待っているあいだに次の描き直しが来たら、古いほうは出さない
+async function showWhenImagesReady() {
+  const mine = ++latestShow;
+  const next = buildScreen();
+  await imagesReady(next.node, WAIT_IMAGES_MS);
+  if (mine === latestShow) putOnScreen(next);
+}
+
+/** 今の # に合わせて画面を組み立てる（まだ出さない） */
+function buildScreen() {
   const { name, param } = currentRoute();
-  shownDay = todayKey();
   const route = ROUTES[name];
-  screen.replaceChildren(route.render(param));
+  return { node: route.render(param), tab: route.tab };
+}
+
+/** 組み立てた画面を出す */
+function putOnScreen({ node, tab }) {
+  shownDay = todayKey();
+  screen.replaceChildren(node);
   fitTileNames();
   document.querySelectorAll(".tabbar a").forEach((a) => {
-    if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
 }
@@ -73,7 +96,9 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 subscribe(() => renderUnlessGrowing(show)); // データが変わったら描き直す（育つ演出のあいだは、演出が消えてから）
-document.addEventListener("tanemaki:rerender", show); // カレンダーで目標や月を切り替えたとき
+// 起動したときと、データが変わったとき（✓で段階が変わる・目標が増える）に、カレンダーの絵を先読みする。同じ絵は2回読まない
+subscribe(() => warm(calendarImages(listGoals())));
+document.addEventListener("tanemaki:rerender", showWhenImagesReady); // カレンダーで目標や月を切り替えたとき
 
 // 日付が変わったら、ホームとカレンダーを今日の日付で描き直す。
 // ・アプリに戻ってきたとき（visibilitychange）と、開きっぱなしで0時をまたいだとき（1分ごとに確かめる）

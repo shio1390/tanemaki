@@ -7,7 +7,7 @@ import { findIcon } from "./icons.js";
 import { stageImage, STAGES } from "./flowers.js";
 import { growth, grewTo } from "./growth.js";
 import { prepareGrowth, takeArrived } from "./grow-show.js";
-import { stamp as stampOf } from "./stamp.js";
+import { stamp as stampOf, stampImage } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
 
@@ -26,6 +26,27 @@ export function openGoalInCalendar(id) {
   goalId = id;
   month = null;
   followThisMonth = true;
+}
+
+/**
+ * カレンダーで出す絵の一覧（起動したときに先読みする。js/preload.js）
+ * ・目標ごとの今の絵：✓前のシルエットと✓後のイラストの2枚（挑戦する目標はイラストだけ）
+ * ・その花のスタンプ6段階：月を戻すと前の段階のスタンプも出るため
+ * 例：目標が2つ（合計3日の芽・合計10日の葉、花は別々）なら 2＋2＋6＋6 ＝ 16枚
+ */
+export function calendarImages(goals) {
+  const srcs = new Set();
+  for (const goal of goals) {
+    if (goal.type === "steps") {
+      srcs.add(stageImage(goal.flower, stepsDone(goal.steps), false));
+    } else {
+      const stage = growth(totalDays(goal.id)).stage;
+      srcs.add(stageImage(goal.flower, stage, true));
+      srcs.add(stageImage(goal.flower, stage, false));
+    }
+    STAGES.forEach((_, i) => srcs.add(stampImage(goal.flower, i)));
+  }
+  return [...srcs];
 }
 
 /**
