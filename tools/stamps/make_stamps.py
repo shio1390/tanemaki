@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOWERS = ["alstroemeria", "gerbera", "sweetpea"]
+FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"]
 STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"]
 SIZE = 96
 PAD = 0.06  # 切り出すとき、絵のまわりに残す余白（一辺の 6%）
@@ -35,6 +35,7 @@ STAMP_COLORS = {
     "alstroemeria": ((196, 132, 20), (232, 180, 60)),  # 黄
     "gerbera": ((178, 62, 48), (218, 110, 90)),        # 赤
     "sweetpea": ((172, 72, 108), (214, 128, 156)),     # ピンク
+    "sunflower": ((214, 150, 0), (250, 204, 40)),      # ひまわりの黄（アルストロメリアの山吹より明るい黄）
 }
 
 

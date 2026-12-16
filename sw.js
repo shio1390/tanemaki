@@ -6,9 +6,9 @@
 // 電波がないときだけ写しを使うので、オフラインでも開ける。
 
 // ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.4-tile-link";
+const CACHE = "tanemaki-v0.4-sunflower";
 
-const FLOWERS = ["alstroemeria", "gerbera", "sweetpea"];
+const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
 const UI = ["calm_frame", "calm_frame_dark", "calm_frame_light", "row_frame", "soft_rect", "tile_frame", "tile_frame_light", "wash_circle", "wash_pill", "wash_ring"];
 
