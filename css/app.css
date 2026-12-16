@@ -202,6 +202,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .tile .art { pointer-events: none; }
 .tile .check:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
 
+/* ---- パネルを押すとカレンダーへ（js/app.js の tileLink・checkGuard） ----
+   重なり順は下から「パネルいっぱいのリンク(1) → ✓のまわりの何も起きない帯(2) → ✓(2、帯よりあとに置く)」。
+   帯は✓（右上から6pt内側・44pt）のまわり8pt：右上の角から 6+44+8 = 58pt 四方 */
+.tile-link {
+  position: absolute; inset: 0; z-index: 1; border-radius: 20px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tile-link:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
+.tile .check-guard { position: absolute; right: 0; top: 0; width: 58px; height: 58px; z-index: 2; }
+
 /* ---- 7日の行のスタンプ ---- */
 .row .stamp { width: 30px; height: 30px; border-radius: 15px; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 
