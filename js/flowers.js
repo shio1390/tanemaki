@@ -35,6 +35,12 @@ export function stageImage(flowerKey, stageIndex, silhouette) {
   return `${dir}/${stage.file}.webp`;
 }
 
+/** key の花。見つからなければ null（図鑑のように「ない花」を見分けたいとき） */
+export function flowerByKey(key) {
+  return FLOWERS.find((f) => f.key === key) ?? null;
+}
+
+/** key の花。見つからなければ最初の花（画面に何かしら出したいとき） */
 export function findFlower(key) {
-  return FLOWERS.find((f) => f.key === key) ?? FLOWERS[0];
+  return flowerByKey(key) ?? FLOWERS[0];
 }

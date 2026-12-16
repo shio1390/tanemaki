@@ -36,6 +36,12 @@ export function formatJa(key) {
   return `${date.getMonth() + 1}月${date.getDate()}日（${WEEK[date.getDay()]}）`;
 }
 
+/** 「12/11」の形（ステップのできた日や図鑑の小さな日付） */
+export function formatShort(key) {
+  const date = fromKey(key);
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+}
+
 /**
  * 月のカレンダーのマス（月曜はじまり）。
  * @param {number} year 例 2026

@@ -1,3 +1,6 @@
+// アイコンの形（SVG の線）。目標のアイコンと、画面の矢印・✓などの小さなしるしをここにまとめる。
+import { icon } from "./dom.js";
+
 // 目標のアイコン（線の仮アイコン。v0.3 ごろ手描きに差し替える予定）。
 // 形は mockups/GoalNew.dc.html の6つと同じ。key は保存や書き出しに使う名前なので、あとから変えないこと。
 export const ICONS = [
@@ -12,3 +15,16 @@ export const ICONS = [
 export function findIcon(key) {
   return ICONS.find((ic) => ic.key === key) ?? ICONS[0];
 }
+
+/** 目標のアイコン（SVG）。key が見つからなければ最初のアイコン */
+export function goalIcon(key) {
+  return icon(findIcon(key).d);
+}
+
+// 画面の矢印・✓などの形（いくつもの画面で同じ形を使うので、1か所にまとめる）
+export const UI_ICONS = {
+  back: "M15 5L8 12l7 7", // ＜ もどる・前へ
+  forward: "M9 5l7 7-7 7", // ＞ 次へ・その先のページへ
+  plus: ["M12 5v14", "M5 12h14"], // ＋
+  check: "M5 12.5l5 5 9-10", // ✓
+};

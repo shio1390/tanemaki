@@ -10,6 +10,7 @@
 // 画面のどこかを押すと、すぐ閉じる。押さなくても約5秒で消える。
 import { el } from "./dom.js";
 import { stageImage, STAGES } from "./flowers.js";
+import { growth, grewTo } from "./growth.js";
 
 const SHOW_MS = 5000; // 出しておく長さ（css の動きの長さ 5s と合わせる）
 const FADE_MS = 700; // 消えるときの長さ（css の gs-out と合わせる）
@@ -58,6 +59,20 @@ export function prepareGrowth(goalId, flowerKey, from, to, count) {
     },
     cancel: release,
   };
+}
+
+/**
+ * 毎日つづける目標の✓を押した瞬間に呼ぶ（ホームの✓とカレンダーのマスで共通）。
+ * この✓で次の段階へ育つときだけ prepareGrowth して返す。育たないとき・✓を外すときは null
+ * 例：合計6日（芽）で✓をつける → 7日で葉に育つので、演出の用意を返す
+ * @param {{ id: string, flower: string }} goal 目標
+ * @param {number} before ✓を押す前の合計日数
+ * @param {boolean} unchecking ✓を外すときは true（育たないので演出は出さない）
+ */
+export function prepareCheckGrowth(goal, before, unchecking) {
+  const to = unchecking ? null : grewTo(before, before + 1);
+  if (to === null) return null;
+  return prepareGrowth(goal.id, goal.flower, growth(before).stage, to, { after: before + 1, prefix: "合計 ", suffix: " 日" });
 }
 
 /** 描き直しの待ちをやめて、待っていた描き直しをする */

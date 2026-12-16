@@ -3,16 +3,14 @@
 // 押し忘れた日は2日前まで、水彩の輪を押して記録できる（3日前より前は押せない）。
 import { el, icon } from "./dom.js";
 import { todayKey, fromKey, monthWeeks } from "./date.js";
-import { findIcon } from "./icons.js";
+import { goalIcon, UI_ICONS } from "./icons.js";
 import { stageImage, STAGES } from "./flowers.js";
-import { growth, grewTo } from "./growth.js";
-import { prepareGrowth, takeArrived } from "./grow-show.js";
+import { growth, growsOnNextCheck } from "./growth.js";
+import { prepareCheckGrowth, takeArrived } from "./grow-show.js";
 import { stamp as stampOf, stampImage } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
 
-const LEFT = "M15 5L8 12l7 7";
-const RIGHT = "M9 5l7 7-7 7";
 const WEEK = ["月", "火", "水", "木", "金", "土", "日"];
 
 // 画面を描き直しても、見ていた目標と月を覚えておく
@@ -82,13 +80,13 @@ export function renderCalendar(onSaveFailed) {
 
   // ---- 上：目標の切り替え ----
   const head = el("header", { class: "cal-head" },
-    el("button", { type: "button", class: "icon-btn", "aria-label": "前の目標", onclick: () => moveGoal(-1), disabled: goals.length < 2 }, icon(LEFT)),
+    el("button", { type: "button", class: "icon-btn", "aria-label": "前の目標", onclick: () => moveGoal(-1), disabled: goals.length < 2 }, icon(UI_ICONS.back)),
     el("div", { class: "cal-title" },
-      el("h1", {}, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+      el("h1", {}, goalIcon(goal.icon), el("span", {}, goal.name)),
       el("div", { class: "dots", "aria-label": `${goals.length}つ中${index + 1}つ目の目標` },
         goals.map((g, i) => el("span", { class: i === index ? "on" : "" }))),
     ),
-    el("button", { type: "button", class: "icon-btn", "aria-label": "次の目標", onclick: () => moveGoal(1), disabled: goals.length < 2 }, icon(RIGHT)),
+    el("button", { type: "button", class: "icon-btn", "aria-label": "次の目標", onclick: () => moveGoal(1), disabled: goals.length < 2 }, icon(UI_ICONS.forward)),
   );
 
   // ---- 今の絵と日数（挑戦する目標は、今の絵とステップの数） ----
@@ -129,9 +127,11 @@ export function renderCalendar(onSaveFailed) {
 
   // ---- 月のマス ----
   const weeks = monthWeeks(month.y, month.m);
+  // 押せるマスはどれも「押すと合計が1日ふえる」ので、育つ日かどうかはどのマスでも同じ。先に1回だけ計算しておく
+  const grows = !isSteps && growsOnNextCheck(total);
   const grid = el("div", { class: "cal-grid wc-box" },
     el("div", { class: "week head" }, WEEK.map((w) => el("span", {}, w))),
-    weeks.map((week) => el("div", { class: "week" }, week.map((key) => dayCell(goal, key, today, onSaveFailed)))),
+    weeks.map((week) => el("div", { class: "week" }, week.map((key) => dayCell(goal, key, today, grows, onSaveFailed)))),
   );
 
   return el("div", {},
@@ -139,12 +139,12 @@ export function renderCalendar(onSaveFailed) {
     picture,
     el("section", { class: "cal-month", "aria-label": `${month.y}年${month.m}月のカレンダー` },
       el("div", { class: "month-nav" },
-        el("button", { type: "button", class: "icon-btn", "aria-label": "前の月", onclick: () => moveMonth(-1) }, icon(LEFT)),
+        el("button", { type: "button", class: "icon-btn", "aria-label": "前の月", onclick: () => moveMonth(-1) }, icon(UI_ICONS.back)),
         el("div", { class: "month-title" },
           el("h2", {}, `${month.y}年${month.m}月`),
           isThisMonth ? null : el("button", { type: "button", class: "to-this-month", onclick: backToThisMonth }, "今月へ"),
         ),
-        el("button", { type: "button", class: "icon-btn", "aria-label": "次の月", onclick: () => moveMonth(1) }, icon(RIGHT)),
+        el("button", { type: "button", class: "icon-btn", "aria-label": "次の月", onclick: () => moveMonth(1) }, icon(UI_ICONS.forward)),
       ),
       grid,
       el("p", { class: "cal-hint" }, isSteps
@@ -154,7 +154,11 @@ export function renderCalendar(onSaveFailed) {
   );
 }
 
-function dayCell(goal, key, today, onSaveFailed) {
+/**
+ * 1日のマス
+ * @param {boolean} grows 押すと次の段階へ育つ日か（輪の色を変える）
+ */
+function dayCell(goal, key, today, grows, onSaveFailed) {
   if (!key) return el("div", { class: "cell empty" });
   const num = fromKey(key).getDate();
   if (goal.type === "steps") return stepsDayCell(goal, key, today, num);
@@ -169,8 +173,8 @@ function dayCell(goal, key, today, onSaveFailed) {
     label = STAGES[stage].name;
     mark = stampOf(goal.flower, stage);
   } else if (editable) {
-    // ✓すると次の段階へ育つ日は、輪の色を少し変える（design.md「育つ日の✓」。押せる日はどれも合計が1日ふえるので、そろって同じ）
-    mark = el("span", { class: `ring wc-ring${grewTo(totalDays(goal.id), totalDays(goal.id) + 1) !== null ? " grows" : ""}` });
+    // ✓すると次の段階へ育つ日は、輪の色を少し変える（design.md「育つ日の✓」）
+    mark = el("span", { class: `ring wc-ring${grows ? " grows" : ""}` });
   }
   // 2日前までは、マスのどこを押しても記録をつけたり外したりできる（日付の数字を押してもよい）
   if (editable) {
@@ -191,10 +195,7 @@ async function toggle(event, goal, key, onSaveFailed) {
   button.disabled = true; // 二度押しを防ぐ
   // この✓で上の大きな絵（今の段階）が次の段階へ育つなら、大きな演出を出す（✓を外すときは出さない。js/grow-show.js）
   // 例：合計6日（芽）のとき、昨日のマスを押して7日になる → 葉に育つ
-  const before = totalDays(goal.id);
-  const to = isDone(goal.id, key) ? null : grewTo(before, before + 1);
-  const growing = to === null ? null : prepareGrowth(goal.id, goal.flower, growth(before).stage, to,
-    { after: before + 1, prefix: "合計 ", suffix: " 日" });
+  const growing = prepareCheckGrowth(goal, totalDays(goal.id), isDone(goal.id, key));
   try {
     await toggleDone(goal.id, key);
     growing?.show();

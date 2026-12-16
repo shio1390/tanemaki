@@ -85,6 +85,13 @@ export async function addGoal({ name, icon, flower, type = "daily", steps }) {
   return copyGoal(goal);
 }
 
+/** 中身の目標（写しではない）。見つからなければ Error を投げる。書き換える関数の中だけで使う */
+function goalOrThrow(id) {
+  const goal = goals.find((g) => g.id === id);
+  if (!goal) throw new Error("目標が見つかりません");
+  return goal;
+}
+
 /** 1つの目標（写し）。見つからなければ null */
 export function findGoal(id) {
   const g = goals.find((x) => x.id === id);
@@ -97,8 +104,7 @@ export function findGoal(id) {
  * ステップの名前を変えても、できた日はそのまま残す。
  */
 export async function updateGoal(id, { name, icon, steps }) {
-  const goal = goals.find((g) => g.id === id);
-  if (!goal) throw new Error("目標が見つかりません");
+  const goal = goalOrThrow(id);
   const isSteps = goal.type === "steps";
   const problem = validateGoalInput({ name, icon, flower: goal.flower, type: goal.type, steps: isSteps ? (steps ?? goal.steps.map((s) => s.name)) : undefined });
   if (problem) throw new Error(problem);
@@ -111,7 +117,7 @@ export async function updateGoal(id, { name, icon, steps }) {
 
 /** 目標を、その記録といっしょに消す（元に戻せない） */
 export async function deleteGoal(id) {
-  if (!goals.some((g) => g.id === id)) throw new Error("目標が見つかりません");
+  goalOrThrow(id);
   await removeGoalWithRecords(id);
   goals = goals.filter((g) => g.id !== id);
   records = records.filter((r) => r.goalId !== id);
@@ -149,8 +155,7 @@ export function canRecord(date, today = todayKey()) {
 
 /** ✓をつける／外す（毎日つづける目標だけ）。保存してから画面に反映する */
 export async function toggleDone(goalId, date) {
-  const goal = goals.find((g) => g.id === goalId);
-  if (!goal) throw new Error("目標が見つかりません");
+  const goal = goalOrThrow(goalId);
   if (goal.type === "steps") throw new Error("挑戦する目標は、ステップを選んで記録します");
   if (!canRecord(date)) throw new Error("この日は記録できません");
   const id = recordId(goalId, date);
@@ -173,8 +178,7 @@ export async function toggleDone(goalId, date) {
  * @param {boolean} done true＝できた、false＝取り消す
  */
 export async function setStepDone(goalId, index, done, today = todayKey()) {
-  const goal = goals.find((g) => g.id === goalId);
-  if (!goal) throw new Error("目標が見つかりません");
+  const goal = goalOrThrow(goalId);
   if (goal.type !== "steps") throw new Error("ステップのない目標です");
   const updated = { ...goal, steps: withStepDone(goal.steps, index, done ? today : null) };
   await put("goals", updated);

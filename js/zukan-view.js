@@ -2,24 +2,13 @@
 // 中身は js/zukan.js で✓の記録から毎回計算する（図鑑のためのデータは保存しない）。
 // 花の名前を出すのは、この画面だけ。
 import { el, icon } from "./dom.js";
-import { fromKey } from "./date.js";
-import { FLOWERS, STAGES, stageImage } from "./flowers.js";
-import { findIcon } from "./icons.js";
+import { formatShort } from "./date.js";
+import { STAGES, stageImage, flowerByKey } from "./flowers.js";
+import { goalIcon, UI_ICONS } from "./icons.js";
 import { listGoals, listRecords } from "./store.js";
 import { buildZukan } from "./zukan.js";
 
-const ARROW_LEFT = "M15 5L8 12l7 7";
 const STAGE_LABELS = ["種", "芽", "葉", "つぼみ", "ふくらみ", "花"]; // 6つ並べると狭いので「ふくらんだつぼみ」は短く
-
-function flowerOf(key) {
-  return FLOWERS.find((f) => f.key === key) ?? null;
-}
-
-/** 「10/1」の形（図鑑の小さな日付） */
-function shortDate(key) {
-  const d = fromKey(key);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
 
 /** 図鑑の一覧：咲いた花を枠なしで3列に並べる。押すとその花のページへ */
 export function renderZukan() {
@@ -35,7 +24,7 @@ export function renderZukan() {
   }
   return el("div", {}, head,
     el("ul", { class: "zukan-list" }, zukan.map((entry) => {
-      const flower = flowerOf(entry.flower);
+      const flower = flowerByKey(entry.flower);
       const name = flower?.name ?? entry.flower;
       return el("li", {},
         el("a", { href: `#/flower/${encodeURIComponent(entry.flower)}` },
@@ -57,9 +46,9 @@ function stageImg(key, i, zoom) {
 
 /** 花のページ：大きな花の絵と名前、その下に目標ごとの6段階と日付 */
 export function renderFlowerPage(key) {
-  const back = el("a", { class: "icon-btn", href: "#/zukan", "aria-label": "図鑑にもどる" }, icon(ARROW_LEFT));
+  const back = el("a", { class: "icon-btn", href: "#/zukan", "aria-label": "図鑑にもどる" }, icon(UI_ICONS.back));
   const entry = buildZukan(listGoals(), listRecords()).find((e) => e.flower === key);
-  const flower = flowerOf(key);
+  const flower = flowerByKey(key);
   if (!entry || !flower) {
     return el("div", {},
       el("header", { class: "sub-head" }, back, el("h1", {}, "図鑑"), el("span")),
@@ -91,14 +80,14 @@ function goalBlock(key, zoom, goal, bloom) {
   const isSteps = goal.type === "steps";
   return el("section", { class: "zukan-goal wc-box", "aria-label": goal.name },
     el("p", { class: "goal-head" },
-      icon(findIcon(goal.icon).d),
+      goalIcon(goal.icon),
       el("span", { class: "goal-name" }, goal.name),
       isSteps ? null : el("span", { class: "times" }, `${bloom.blooms.length}回咲いた`),
     ),
     el("ol", { class: "stages" }, bloom.stageDates.map((date, i) => el("li", {},
       el("span", { class: "pic" }, stageImg(key, i, zoom)),
       el("span", { class: `stage-name${isSteps && i > 0 ? " step" : ""}` }, isSteps && i > 0 ? bloom.stepNames[i - 1] : STAGE_LABELS[i]),
-      el("span", { class: "date" }, el("span", { class: "visually-hidden" }, `${STAGES[i].name}になった日 `), shortDate(date)),
+      el("span", { class: "date" }, el("span", { class: "visually-hidden" }, `${STAGES[i].name}になった日 `), formatShort(date)),
     ))),
   );
 }

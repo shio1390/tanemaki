@@ -1,5 +1,5 @@
 import { test, equal, throws } from "./test-lib.js";
-import { growth, bloomsAt, grewTo } from "../js/growth.js";
+import { growth, bloomsAt, grewTo, growsOnNextCheck } from "../js/growth.js";
 
 test("合計0日＝1周目0日目・種", () => equal(growth(0), { cycle: 1, day: 0, stage: 0, daysToNext: 3 }));
 test("合計2日＝種（芽まであと1日）", () => equal(growth(2), { cycle: 1, day: 2, stage: 0, daysToNext: 1 }));
@@ -23,4 +23,8 @@ test("grewTo：段階が上がったときだけ新しい段階、ほかは null
   equal(grewTo(30, 31), null); // 花 → 次の周の種（育ったのではない）
   equal(grewTo(3, 2), null); // ✓を外した
   equal(grewTo(0, 1), null); // 最初の✓は種のまま
+});
+test("growsOnNextCheck：次の✓で育つ日だけ true（6→7日で葉、29→30日で花）", () => {
+  equal([2, 6, 13, 20, 29].map(growsOnNextCheck), [true, true, true, true, true]);
+  equal([0, 3, 7, 30, 31].map(growsOnNextCheck), [false, false, false, false, false]);
 });
