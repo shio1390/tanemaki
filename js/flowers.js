@@ -10,6 +10,7 @@ export const FLOWERS = [
   { key: "alstroemeria", label: "1つ目の種", name: "アルストロメリア", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.8] },
   { key: "gerbera", label: "2つ目の種", name: "ガーベラ", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true, zukanZoom: [2.34, 1.44] },
   { key: "sweetpea", label: "3つ目の種", name: "スイートピー", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true, zukanZoom: [1.9, 1.45] },
+  { key: "sunflower", label: "4つ目の種", name: "ひまわり", seedPick: "assets/flowers/sunflower/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.44] },
 ];
 
 // 段階のファイル名（docs/design.md のとおり）
