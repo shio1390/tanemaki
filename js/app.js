@@ -187,10 +187,33 @@ function goalTile(goal, today) {
     },
   }, icon(CHECK));
   return el("div", { class: "tile wc-tile", "data-flower": goal.flower },
+    tileLink(goal),
     art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
+    checkGuard(),
     badge,
   );
+}
+
+/**
+ * パネルを押すと、その目標のカレンダーを今月で開く（7日の行と同じ動き。2026-12-15 しお）。
+ * パネルいっぱいに透明なリンクを敷き、絵や目標名はその上に見えているだけ（絵はタップを受け取らない）。
+ * ✓は別のボタンとしてリンクより手前にあるので、✓を押してもカレンダーへは移らない
+ */
+function tileLink(goal) {
+  return el("a", {
+    class: "tile-link", href: "#/calendar", "aria-label": `${goal.name}のカレンダーを開く`,
+    onclick: () => openGoalInCalendar(goal.id),
+  });
+}
+
+/**
+ * ✓のまわり8ptの「押しても何も起きない帯」（2026-12-15 しお）。
+ * ✓を少し外して押したときに、ねらいとちがってカレンダーへ移らないようにする。
+ * ✓自体の押せる範囲は広げない（外したタップで記録がつくほうが気づきにくいため）
+ */
+function checkGuard() {
+  return el("span", { class: "check-guard", "aria-hidden": "true" });
 }
 
 function weekRow(goal, today) {
@@ -243,9 +266,11 @@ function stepsTile(goal) {
     onclick: () => openStepSheet(goal),
   }, icon(CHECK));
   return el("div", { class: "tile wc-tile", "data-flower": goal.flower },
+    tileLink(goal),
     art,
     el("p", { class: "name" }, icon(findIcon(goal.icon).d), el("span", {}, goal.name)),
     el("span", { class: "step-count", "aria-label": `ステップ ${stage}/${STEP_COUNT}` }, `${stage}/${STEP_COUNT}`),
+    badge ? checkGuard() : null,
     badge,
   );
 }
