@@ -6,5 +6,6 @@ import "./date.test.js";
 import "./reminder.test.js";
 import "./zukan.test.js";
 import "./steps.test.js";
+import "./flowers.test.js";
 import { report } from "./test-lib.js";
 report();

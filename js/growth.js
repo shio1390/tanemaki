@@ -43,3 +43,11 @@ export function grewTo(before, after) {
   const to = growth(after).stage;
   return to > from ? to : null;
 }
+
+/**
+ * 合計が total 日のとき、次の✓（＋1日）で次の段階へ育つか。
+ * 育つ日は、ホームとカレンダーの✓の輪の色を少し変える（design.md「育つ日の✓」）
+ */
+export function growsOnNextCheck(total) {
+  return grewTo(total, total + 1) !== null;
+}
