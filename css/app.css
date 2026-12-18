@@ -239,8 +239,11 @@ dialog.confirm h2 { margin: 4px 0 8px; font-size: 17px; }
 dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: var(--sub); }
 .confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 
+/* 言葉のまとまりの間（<wbr>）だけで改行する。まとまりが枠より長いときだけ途中で折る（js/phrase.js） */
+.phrased { word-break: keep-all; overflow-wrap: anywhere; }
+
 /* ---- カレンダー ---- */
-.cal-head { padding: 20px 8px 4px; display: flex; align-items: center; justify-content: space-between; }
+.cal-head { padding: 8px 8px 0; display: flex; align-items: center; justify-content: space-between; }
 .cal-head .icon-btn:disabled { visibility: hidden; }
 .cal-title { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .cal-title h1 { margin: 0; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 6px; max-width: 260px; }
@@ -249,9 +252,11 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .dots { display: flex; gap: 6px; }
 .dots span { width: 7px; height: 7px; border-radius: 4px; background: #CFC8B8; }
 .dots span.on { background: var(--fg); }
-.cal-picture { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 10px; }
-.cal-picture .pic { position: relative; width: 200px; height: 200px; }
-.cal-picture .pic img { width: 200px; height: 200px; display: block; }
+.cal-picture { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 16px 4px; text-align: center; }
+/* 絵は180pt（6週ある月は160pt）。iPhone でスクロールせずに収めるため（2026-12-18 しお） */
+.cal-picture .pic { position: relative; width: 180px; height: 180px; }
+.cal-picture .pic img { width: 100%; height: 100%; display: block; }
+.six-weeks .cal-picture .pic { width: 160px; height: 160px; }
 .cal-picture .cycle {
   position: absolute; left: 10px; top: 10px; height: 24px; padding: 0 8px; border-radius: 12px;
   background: #FFFFFF; border: 1px solid #DED8CA; font-size: 12px; font-weight: 700; display: flex; align-items: center;
@@ -260,18 +265,23 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .cal-picture .days strong { font-size: 22px; }
 .cal-picture .next { color: var(--sub); font-size: 12px; }
 .cal-picture .cycle-days { margin: -4px 0 0; font-size: 13px; color: var(--sub); }
+/* 挑戦する目標の「次：〇〇」。長い名前は文の切れ目で折り返す */
+.cal-picture .step-next { line-height: 1.5; }
 .month-title { display: flex; flex-direction: column; align-items: center; }
 .to-this-month { min-height: 44px; margin-top: -8px; padding: 0 10px; border: none; background: transparent; color: var(--green-deep); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; }
-.cal-month { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+.cal-month { padding: 0 16px 8px; display: flex; flex-direction: column; gap: 4px; }
 .month-nav { display: flex; align-items: center; justify-content: space-between; }
 .month-nav h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .cal-grid { padding: 0 0 2px; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.week.head { font-size: 11px; color: var(--sub); text-align: center; padding-bottom: 2px; }
-/* マス：日付の数字（13px）は左上、スタンプはその右下にずらして重ねない。記録できる日はマス全体がボタン */
-.cell { height: 54px; position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px 6px; border-radius: 10px; }
+/* 曜日と日付の間に薄い線（2026-12-18 しお） */
+.week.head { font-size: 11px; color: var(--sub); text-align: center; padding: 2px 0 4px; margin: 0 2px 2px; border-bottom: 1px solid var(--line); }
+/* マス：日付の数字（13px）は左上、スタンプはその右下にずらして重ねない。記録できる日はマス全体がボタン
+   高さ48pt（6週ある月は46pt）。前は54pt（2026-12-18 しお、スクロールなしに収めるため） */
+.cell { height: 48px; position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 3px 6px; border-radius: 10px; }
+.six-weeks .cell { height: 46px; padding-bottom: 1px; }
 .cell.today { background: var(--today); }
-.cell .num { position: absolute; left: 4px; top: 2px; font-size: 13px; line-height: 16px; color: var(--sub); pointer-events: none; }
+.cell .num { position: absolute; left: 4px; top: 1px; font-size: 13px; line-height: 16px; color: var(--sub); pointer-events: none; }
 .cell.today .num { color: var(--fg); font-weight: 700; }
 .cell.future .num { color: #BDB6A6; }
 .cell .stamp { width: 30px; height: 30px; border-radius: 15px; color: #FFFFFF; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -389,8 +399,8 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 /* 目標タイプごとのまとまり（毎日つづける／挑戦する） */
 .zukan-type { padding-top: 8px; }
 .zukan-type-title { margin: 0 20px; font-size: 14px; font-weight: 700; color: var(--green-deep); }
-/* ステップの名前は長くなることがあるので、小さめにして折り返す */
-.zukan-goal .stage-name.step { font-size: 9.5px; overflow-wrap: anywhere; }
+/* ステップの名前は長くなることがあるので、小さめにして、言葉のまとまりで折り返す（.phrased） */
+.zukan-goal .stage-name.step { font-size: 9.5px; }
 /* 名前が2行になっても、日付の高さをそろえる */
 .zukan-goal .stage-name { flex-grow: 1; }
 .zukan-goal .goal-head { margin: 0 2px 6px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; min-width: 0; }

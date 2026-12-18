@@ -10,6 +10,7 @@ import { prepareCheckGrowth, takeArrived } from "./grow-show.js";
 import { stamp as stampOf, stampImage } from "./stamp.js";
 import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
+import { phrased } from "./phrase.js";
 
 const WEEK = ["月", "火", "水", "木", "金", "土", "日"];
 
@@ -102,8 +103,9 @@ export function renderCalendar(onSaveFailed) {
       el("div", { class: "pic" },
         el("img", { class: takeArrived(goal.id) ? "arrive" : null, src: stageImage(goal.flower, stepStage, false), alt: STAGES[stepStage].name, width: 200, height: 200 }),
       ),
-      el("p", { class: "days" }, "ステップ ", el("strong", {}, String(stepStage)), `/${STEP_COUNT} · ${STAGES[stepStage].name}　`,
-        el("span", { class: "next" }, nextName ? `次：${nextName}` : "")),
+      // 1行目「ステップ 4/5 · ふくらんだつぼみ」、2行目「次：〇〇」に分ける（長いステップ名でも行の途中で折れないように）
+      el("p", { class: "days" }, "ステップ ", el("strong", {}, String(stepStage)), `/${STEP_COUNT} · ${STAGES[stepStage].name}`),
+      nextName ? el("p", { class: "cycle-days step-next phrased" }, "次：", el("wbr"), phrased(nextName)) : null,
     )
     : el("section", { class: "cal-picture", "aria-label": "今の絵" },
       el("div", { class: "pic" },
@@ -134,7 +136,8 @@ export function renderCalendar(onSaveFailed) {
     weeks.map((week) => el("div", { class: "week" }, week.map((key) => dayCell(goal, key, today, grows, onSaveFailed)))),
   );
 
-  return el("div", {},
+  // 6週ある月は、絵とマスをもう少し小さくして、iPhone でスクロールせずに収める
+  return el("div", { class: `cal-screen${weeks.length > 5 ? " six-weeks" : ""}` },
     head,
     picture,
     el("section", { class: "cal-month", "aria-label": `${month.y}年${month.m}月のカレンダー` },
@@ -148,7 +151,7 @@ export function renderCalendar(onSaveFailed) {
       ),
       grid,
       el("p", { class: "cal-hint" }, isSteps
-        ? "ステップができた日に、その段階のスタンプが出ます。記録はホームの✓から。"
+        ? ["ステップができた日に、その段階のスタンプが出ます。", el("br"), "記録はホームの✓から。"]
         : "輪のついた日は、押すと記録できます（2日前まで）。"),
     ),
   );

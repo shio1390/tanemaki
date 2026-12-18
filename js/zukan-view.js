@@ -7,6 +7,7 @@ import { STAGES, stageImage, flowerByKey } from "./flowers.js";
 import { goalIcon, UI_ICONS } from "./icons.js";
 import { listGoals, listRecords } from "./store.js";
 import { buildZukan } from "./zukan.js";
+import { phrased } from "./phrase.js";
 
 const STAGE_LABELS = ["種", "芽", "葉", "つぼみ", "ふくらみ", "花"]; // 6つ並べると狭いので「ふくらんだつぼみ」は短く
 
@@ -94,7 +95,7 @@ function goalBlock(key, zoom, goal, bloom) {
     ),
     el("ol", { class: "stages" }, bloom.stageDates.map((date, i) => el("li", {},
       el("span", { class: "pic" }, stageImg(key, i, zoom)),
-      el("span", { class: `stage-name${isSteps && i > 0 ? " step" : ""}` }, isSteps && i > 0 ? bloom.stepNames[i - 1] : STAGE_LABELS[i]),
+      el("span", { class: `stage-name${isSteps && i > 0 ? " step phrased" : ""}` }, isSteps && i > 0 ? phrased(bloom.stepNames[i - 1]) : STAGE_LABELS[i]),
       el("span", { class: "date" }, el("span", { class: "visually-hidden" }, `${STAGES[i].name}になった日 `), formatShort(date)),
     ))),
   );
