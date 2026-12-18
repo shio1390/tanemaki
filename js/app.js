@@ -268,13 +268,18 @@ function stepsTile(goal) {
   const stage = stepsDone(goal.steps);
   const bloomed = stage === STEP_COUNT;
   const art = tileArt(goal, stage, false, STAGES[stage].name);
-  // 咲いたら完成。✓は出さない（一覧は設定の目標のページで見られる）
-  const badge = bloomed ? null : el("button", {
-    type: "button", class: "check wc-ring", "aria-label": `${goal.name}：できたステップを選ぶ`,
-    onclick: () => openStepSheet(goal),
-  }, icon(CHECK));
+  const count = `${stage}/${STEP_COUNT}`;
+  // 挑戦する目標は✓の代わりに、水彩の輪の中の「2/5」がボタン（押すとステップの一覧。2026-12-17 しお）。
+  // 毎日の目標の✓と同じ輪なので「押せる場所」だと分かる。字は 14px のまま、分子を上・分母を下へ 2px ずらして輪に収める。
+  // 咲いたら完成なので、「5/5」は輪のない札で、ただの表示（押すとパネルと同じくカレンダーへ）
+  const badge = bloomed
+    ? null
+    : el("button", { type: "button", class: "check step-count wc-ring", "aria-label": `${goal.name}：ステップ ${count}。できたステップを選ぶ` },
+      el("span", { class: "frac" },
+        el("span", { class: "num" }, String(stage)), el("span", { class: "slash" }, "/"), el("span", { class: "den" }, String(STEP_COUNT))));
+  if (badge) badge.addEventListener("click", () => openStepSheet(goal));
   return tileShell(goal, art,
-    el("span", { class: "step-count", "aria-label": `ステップ ${stage}/${STEP_COUNT}` }, `${stage}/${STEP_COUNT}`),
+    bloomed ? el("span", { class: "step-count done", "aria-label": `ステップ ${count}` }, el("span", { class: "pill" }, count)) : null,
     badge);
 }
 
