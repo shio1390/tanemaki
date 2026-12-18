@@ -416,11 +416,22 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .step-input .step-done { grid-column: 2; font-size: 12px; color: var(--sub); margin: -2px 0 2px 4px; }
 .step-input .step-done:empty { display: none; }
 
-/* ホームのパネル：左上に「2/5」 */
+/* ホームのパネル：右上に「2/5」（挑戦する目標は✓の代わり。2026-12-17 しお）。
+   押せる範囲は✓と同じ右上の 44pt（まわりの8ptの何も起きない帯も同じ） */
 .tile .step-count {
-  position: absolute; left: 10px; top: 12px; height: 22px; padding: 0 8px; border-radius: 11px;
-  background: #FFFFFF; border: 1px solid #DED8CA; font-size: 12px; font-weight: 700; color: var(--sub);
-  display: flex; align-items: center;
+  position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; padding: 0; border: none; background-color: transparent;
+  display: flex; align-items: center; justify-content: center; font: inherit; cursor: pointer; z-index: 2;
+}
+/* 字は 14px のまま、分子を上・分母を下へ 2px ずらして輪の内側に収める（左右には寄せない。詰まって見えるため） */
+.tile .step-count .frac { font-size: 14px; font-weight: 700; color: var(--green-deep); display: flex; align-items: center; }
+.tile .step-count .num { display: inline-block; transform: translateY(-2px); }
+.tile .step-count .den { display: inline-block; transform: translateY(2px); }
+/* 咲いたあと（5/5）は輪のない札で、ただの表示。押すとパネルと同じくカレンダーへ */
+.tile span.step-count.done { cursor: default; pointer-events: none; }
+.tile span.step-count.done .pill {
+  min-width: 42px; height: 26px; padding: 0 6px; border-radius: 13px; box-sizing: border-box;
+  background: #FFFFFF; border: 1px solid #DED8CA; color: var(--sub);
+  font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center;
 }
 /* ホームの行：7日のスタンプの代わりに「次：〇〇」 */
 .row .next-step { flex-grow: 1; margin: 0; min-width: 0; font-size: 14px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 0; }
@@ -447,3 +458,4 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
 .step-btn .ck svg { width: 16px; height: 16px; stroke-width: 2.6; }
 .step-btn .step-name { flex-grow: 1; min-width: 0; overflow-wrap: anywhere; }
 .step-btn .step-date { font-size: 12px; color: var(--sub); flex-shrink: 0; }
+
