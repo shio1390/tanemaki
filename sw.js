@@ -1,12 +1,20 @@
 // Service Worker：電波がなくてもアプリを開けるようにする仕組み。
 // ブラウザがページとは別に動かし、ページがファイルを取りに行くたびに間に入る。
 //
-// やり方：「まずネットから取る → 取れなければ、前に取っておいた写し（キャッシュ）を使う」
-// なぜ：開発中に直したファイルがすぐ反映されるようにするため（古い写しが出続ける、というつまずきを防ぐ）。
-// 電波がないときだけ写しを使うので、オフラインでも開ける。
+// やり方（2026-12-16 から）：「取っておいた写し（キャッシュ）があれば、ネットを待たずに写しを出す」
+// なぜ：電車や地下など電波が弱い場所では、ネットの返事を待つと起動に10秒ほどかかっていた（写しなら0.2秒ほど）。
+//
+// 新しい版の届き方：
+//   1. 直した版を公開すると、この sw.js の CACHE の名前が変わっている
+//   2. アプリを開くと、ブラウザが sw.js の変化に気づき、裏で新しい版のファイルを全部取りに行く
+//      （1つでも取れなければ、新しい版は入れず、今の版のまま。ファイルの版がまざって動かなくなるのを防ぐため）
+//   3. 次にアプリを開いたときから新しい版になる（＝ 確かめるときは「閉じて開き直す」を2回）
+// そのため、どのファイルを変えたときも CACHE の名前を変えること（変えないと、写しの古いファイルが出続ける）。
+//
+// 開発中の PC（localhost）だけは今までどおり「まずネット → だめなら写し」。直したファイルがすぐ反映されるように。
 
-// ファイルの一覧を変えたら、この番号を上げる（古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.4-stepcount";
+// どのファイルを変えたときも、この名前を変える（新しい版を取りに行き、古い写しを片づける合図になる）
+const CACHE = "tanemaki-v0.5-cache-first";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -45,11 +53,12 @@ const PRECACHE = [
   ...FLOWERS.flatMap((f) => STAGES.flatMap((s) => [`assets/flowers/${f}/${s}.webp`, `assets/flowers/${f}/silhouette/${s}.webp`, `assets/flowers/${f}/stamp/${s}.webp`])),
 ];
 
-// 入れたとき：一覧のファイルを全部取っておく
+// 入れたとき：一覧のファイルを全部取っておく。
+// cache: "reload" … ブラウザ自身の一時保存（HTTP キャッシュ）は使わず、必ずサーバーから新しいものを取る
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -63,27 +72,43 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// ファイルを取りに行くたび：ネット → だめなら写し
+// 開発中の PC かどうか（python -m http.server で開いたとき）
+const DEV = ["localhost", "127.0.0.1"].includes(self.location.hostname);
+
+// ファイルを取りに行くたび
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   // 自分のサイトの GET だけ扱う（ほかのサイトには何も送らないし、間にも入らない）
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
-
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(request, { ignoreSearch: true });
-        if (cached) return cached;
-        // 画面の切り替え（ページそのもの）を求められたら、index.html を返す
-        if (request.mode === "navigate") return caches.match("index.html");
-        return Response.error();
-      }),
-  );
+  event.respondWith(DEV ? networkFirst(request) : cacheFirst(request));
 });
+
+/** ふだん：写しがあれば写し。なければネット（テストのページなど、一覧にないファイル） */
+async function cacheFirst(request) {
+  const cached = await caches.match(request, { cacheName: CACHE, ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    return await fetch(request);
+  } catch {
+    // 画面の切り替え（ページそのもの）を求められたら、index.html を返す
+    if (request.mode === "navigate") return caches.match("index.html", { cacheName: CACHE });
+    return Response.error();
+  }
+}
+
+/** 開発中の PC：ネット → だめなら写し（ネットから取れたものは写しも新しくする） */
+async function networkFirst(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) {
+      const copy = response.clone();
+      caches.open(CACHE).then((cache) => cache.put(request, copy));
+    }
+    return response;
+  } catch {
+    const cached = await caches.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    if (request.mode === "navigate") return caches.match("index.html");
+    return Response.error();
+  }
+}

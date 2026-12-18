@@ -12,7 +12,7 @@ import { growth, growsOnNextCheck } from "./growth.js";
 import { prepareGrowth, prepareCheckGrowth, renderUnlessGrowing, takeArrived } from "./grow-show.js";
 import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
-import { renderZukan, renderFlowerPage } from "./zukan-view.js";
+import { renderZukan, renderFlowerPage, zukanImages } from "./zukan-view.js";
 import { goalBloom } from "./zukan.js";
 
 const screen = document.getElementById("screen");
@@ -43,7 +43,7 @@ function show() {
   putOnScreen(buildScreen());
 }
 
-// カレンダーで目標や月を切り替えたとき：新しい画面の絵がそろってから入れ替える（絵がちらつかないように。js/preload.js）。
+// カレンダーで目標や月を切り替えたとき・図鑑を開いたとき：新しい画面の絵がそろってから入れ替える（絵がちらつかないように。js/preload.js）。
 // 絵は起動したときに先読みしてあるので、ふだんは待たずにすぐ入れ替わる。読めていないときも最大 0.3 秒で入れ替える
 const WAIT_IMAGES_MS = 300;
 let latestShow = 0; // 何回目の描き直しか。待っているあいだに次の描き直しが来たら、古いほうは出さない
@@ -88,13 +88,18 @@ function fitTileNames() {
 document.fonts?.ready.then(fitTileNames);
 window.addEventListener("resize", fitTileNames); // 画面を横にしたときなど
 
-window.addEventListener("hashchange", () => {
-  show();
+// 画面を移ったとき。図鑑は絵が多いので、カレンダーと同じく絵がそろってから入れ替える（最大 0.3 秒。js/preload.js）
+const WAIT_IMAGES_ROUTES = ["zukan", "flower"];
+window.addEventListener("hashchange", async () => {
+  if (WAIT_IMAGES_ROUTES.includes(currentRoute().name)) await showWhenImagesReady();
+  else show();
   window.scrollTo(0, 0);
 });
 subscribe(() => renderUnlessGrowing(show)); // データが変わったら描き直す（育つ演出のあいだは、演出が消えてから）
 // 起動したときと、データが変わったとき（✓で段階が変わる・目標が増える）に、カレンダーの絵を先読みする。同じ絵は2回読まない
 subscribe(() => warm(calendarImages(listGoals())));
+// 図鑑の一覧に出る花の絵も先読みする（咲いた花の種類の数だけ。花のページの小さな6段階は、開くときに待つ）
+subscribe(() => warm(zukanImages()));
 document.addEventListener("tanemaki:rerender", showWhenImagesReady); // カレンダーで目標や月を切り替えたとき
 
 // 日付が変わったら、ホームとカレンダーを今日の日付で描き直す。

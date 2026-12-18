@@ -10,6 +10,14 @@ import { buildZukan } from "./zukan.js";
 
 const STAGE_LABELS = ["種", "芽", "葉", "つぼみ", "ふくらみ", "花"]; // 6つ並べると狭いので「ふくらんだつぼみ」は短く
 
+/**
+ * 図鑑の一覧に出る絵（咲いた花の絵。起動したときとデータが変わったときに先読みする。js/preload.js）
+ * 花の種類ごとに1枚なので、咲いた花が3種類なら3枚。花のページの大きな絵も同じ絵
+ */
+export function zukanImages() {
+  return buildZukan(listGoals(), listRecords()).map((entry) => stageImage(entry.flower, 5, false));
+}
+
 /** 図鑑の一覧：咲いた花を枠なしで3列に並べる。押すとその花のページへ */
 export function renderZukan() {
   const zukan = buildZukan(listGoals(), listRecords());
