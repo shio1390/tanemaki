@@ -14,7 +14,7 @@
 // 開発中の PC（localhost）だけは今までどおり「まずネット → だめなら写し」。直したファイルがすぐ反映されるように。
 
 // どのファイルを変えたときも、この名前を変える（新しい版を取りに行き、古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.5-cache-first";
+const CACHE = "tanemaki-v0.6-calendar-fit";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -44,6 +44,7 @@ const PRECACHE = [
   "js/icons.js",
   "js/stamp.js",
   "js/steps.js",
+  "js/phrase.js",
   "js/store.js",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
