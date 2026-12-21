@@ -3,7 +3,7 @@ import { el, icon } from "./dom.js";
 import { todayKey, addDays, fromKey, formatJa, formatShort } from "./date.js";
 import { ICONS, goalIcon, UI_ICONS } from "./icons.js";
 import { FLOWERS, stageImage, STAGES, findFlower } from "./flowers.js";
-import { init, listGoals, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords, setStepDone } from "./store.js";
+import { init, listGoals, activeGoals, bringBackGoal, addGoal, subscribe, validateGoalInput, NAME_MAX, isDone, totalDays, toggleDone, snapshot, replaceData, findGoal, updateGoal, deleteGoal, recordRange, listRecords, setStepDone } from "./store.js";
 import { STEP_COUNT, STEP_NAME_MAX, stepsDone, nextStep } from "./steps.js";
 import { renderCalendar, openGoalInCalendar, calendarImages } from "./calendar.js";
 import { warm, imagesReady } from "./preload.js";
@@ -14,17 +14,20 @@ import { backupReminder, SNOOZE_DAYS } from "./reminder.js";
 import { stamp } from "./stamp.js";
 import { renderZukan, renderFlowerPage, zukanImages } from "./zukan-view.js";
 import { goalBloom } from "./zukan.js";
+import { canPlant } from "./garden.js";
+import { renderGarden, gardenImages, startPlanting, cancelGardenMode } from "./garden-view.js";
 
 const screen = document.getElementById("screen");
 
-const { back: ARROW_LEFT, forward: CHEVRON, plus: PLUS, check: CHECK } = UI_ICONS;
+const { back: ARROW_LEFT, forward: CHEVRON, plus: PLUS, check: CHECK, plant: PLANT } = UI_ICONS;
 
 // ---- 画面の切り替え ----
-// #/home・#/new・#/calendar・#/zukan・#/flower/<花>・#/settings・#/goal/<目標の番号>。ページは1枚のままで、中身だけ入れ替える
+// #/home・#/new・#/calendar・#/garden・#/zukan・#/flower/<花>・#/settings・#/goal/<目標の番号>。ページは1枚のままで、中身だけ入れ替える
 const ROUTES = {
   home: { tab: "home", render: renderHome },
   new: { tab: "home", render: renderNewGoal },
   calendar: { tab: "calendar", render: () => renderCalendar(saveFailed) },
+  garden: { tab: "garden", render: renderGarden },
   zukan: { tab: "zukan", render: renderZukan },
   flower: { tab: "zukan", render: (key) => renderFlowerPage(key) },
   settings: { tab: "settings", render: renderSettings },
@@ -88,18 +91,20 @@ function fitTileNames() {
 document.fonts?.ready.then(fitTileNames);
 window.addEventListener("resize", fitTileNames); // 画面を横にしたときなど
 
-// 画面を移ったとき。図鑑は絵が多いので、カレンダーと同じく絵がそろってから入れ替える（最大 0.3 秒。js/preload.js）
-const WAIT_IMAGES_ROUTES = ["zukan", "flower"];
+// 画面を移ったとき。図鑑・花壇は絵が多いので、カレンダーと同じく絵がそろってから入れ替える（最大 0.3 秒。js/preload.js）
+const WAIT_IMAGES_ROUTES = ["zukan", "flower", "garden"];
 window.addEventListener("hashchange", async () => {
+  if (currentRoute().name !== "garden") cancelGardenMode(); // 花壇で植える場所を選んでいる途中にほかの画面へ移ったら、やめる
   if (WAIT_IMAGES_ROUTES.includes(currentRoute().name)) await showWhenImagesReady();
   else show();
   window.scrollTo(0, 0);
 });
 subscribe(() => renderUnlessGrowing(show)); // データが変わったら描き直す（育つ演出のあいだは、演出が消えてから）
 // 起動したときと、データが変わったとき（✓で段階が変わる・目標が増える）に、カレンダーの絵を先読みする。同じ絵は2回読まない
-subscribe(() => warm(calendarImages(listGoals())));
+subscribe(() => warm(calendarImages(activeGoals())));
 // 図鑑の一覧に出る花の絵も先読みする（咲いた花の種類の数だけ。花のページの小さな6段階は、開くときに待つ）
 subscribe(() => warm(zukanImages()));
+subscribe(() => warm(gardenImages())); // 花壇の絵（植えた花の種類ごとに葉と花の2枚）
 document.addEventListener("tanemaki:rerender", showWhenImagesReady); // カレンダーで目標や月を切り替えたとき
 
 // 日付が変わったら、ホームとカレンダーを今日の日付で描き直す。
@@ -134,7 +139,7 @@ function alertBar(text) {
 // ---- ホーム ----
 function renderHome() {
   const today = todayKey();
-  const goals = listGoals();
+  const goals = activeGoals(); // 花壇に植えて「おわりにした」目標は出さない
 
   const tiles = el("section", { class: "tiles", "aria-label": "今日の目標" },
     goals.map((g) => (g.type === "steps" ? stepsTile(g) : goalTile(g, today))),
@@ -157,6 +162,8 @@ function renderHome() {
 }
 
 function goalTile(goal, today) {
+  // 咲いた花をまだ植えていないときは、花の絵のまま、✓の代わりに「花壇に植える」（植えるまで✓は押せない。2026-12-21 しお）
+  if (canPlant(goal, listRecords())) return tileShell(goal, tileArt(goal, 5, false, STAGES[5].name), null, plantBadge(goal));
   // 段階は保存せず、✓の合計日数から毎回計算する
   const done = isDone(goal.id, today);
   const total = totalDays(goal.id);
@@ -277,6 +284,8 @@ function stepsTile(goal) {
   // 挑戦する目標は✓の代わりに、水彩の輪の中の「2/5」がボタン（押すとステップの一覧。2026-12-17 しお）。
   // 毎日の目標の✓と同じ輪なので「押せる場所」だと分かる。字は 14px のまま、分子を上・分母を下へ 2px ずらして輪に収める。
   // 咲いたら完成なので、「5/5」は輪のない札で、ただの表示（押すとパネルと同じくカレンダーへ）
+  // 咲いて、まだ植えていないときは「花壇に植える」（植えるとホームから外れる）
+  if (bloomed && canPlant(goal, [])) return tileShell(goal, art, null, plantBadge(goal));
   const badge = bloomed
     ? null
     : el("button", { type: "button", class: "check step-count wc-ring", "aria-label": `${goal.name}：ステップ ${count}。できたステップを選ぶ` },
@@ -286,6 +295,42 @@ function stepsTile(goal) {
   return tileShell(goal, art,
     bloomed ? el("span", { class: "step-count done", "aria-label": `ステップ ${count}` }, el("span", { class: "pill" }, count)) : null,
     badge);
+}
+
+// ---- ホーム：花壇に植える（docs/requirements.md「花壇」） ----
+
+/** ✓（挑戦するは「2/5」）の場所に出す「花壇に植える」の印。押せる範囲は✓と同じ 44pt */
+function plantBadge(goal) {
+  return el("button", {
+    type: "button", class: "check plant wc-dot on", "aria-label": `${goal.name}：咲いた花を花壇に植える`,
+    onclick: () => (goal.type === "steps" ? plantSteps(goal) : openPlantSheet(goal)),
+  }, icon(PLANT));
+}
+
+/** 挑戦する目標：確かめてから、花壇で場所を選んで植える。咲いたら完成なので、植えるとホームから外れる */
+async function plantSteps(goal) {
+  const ok = await confirmDialog("花壇に植えますか？",
+    `「${goal.name}」の花を、花壇の好きな場所に植えます。植えるとホームからは外れます。\n記録は図鑑に残ります。設定の「おわった目標」からホームに戻すこともできます。`, "場所をえらぶ");
+  if (!ok) return;
+  startPlanting(goal.id, true);
+}
+
+/** 毎日つづける目標：植えたあと、つづける（次の周へ）か、おわりにするかを選ぶ */
+function openPlantSheet(goal) {
+  const total = totalDays(goal.id);
+  // 選んだら花壇が開き、植えたい場所を押して植える（js/garden-view.js）
+  const choice = (title, sub, end) => el("button", { type: "button", class: "plant-choice wc-box-s-light", onclick: () => { dialog.close(); startPlanting(goal.id, end); } },
+    el("span", { class: "plant-title" }, title), el("span", { class: "plant-sub" }, sub));
+  const dialog = el("dialog", { class: "step-sheet wc-box", "aria-label": `${goal.name}の花を花壇に植える` },
+    el("p", { class: "sheet-goal" }, goalIcon(goal.icon), el("span", {}, goal.name)),
+    el("h2", {}, "花壇に植えます"),
+    choice("植えて、つづける", `ホームに残り、次の周の種から育てます（${total + 1}日目から）`, false),
+    choice("植えて、おわりにする", "ホームから外します。記録は図鑑に残り、設定からホームに戻せます", true),
+    el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => dialog.close() }, "やめる"),
+  );
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.appendChild(dialog);
+  dialog.showModal();
 }
 
 function stepsRow(goal) {
@@ -498,7 +543,9 @@ function mark(buttons, key) {
 
 // ---- 設定 ----
 function renderSettings() {
-  const goals = listGoals();
+  const goals = activeGoals();
+  const ended = listGoals().filter((g) => g.status === "done");
+  const goalLink = (g) => el("a", { class: "item link", href: `#/goal/${encodeURIComponent(g.id)}` }, goalIcon(g.icon), el("span", {}, g.name), icon(CHEVRON));
   return el("div", {},
     el("header", { class: "page-head" }, el("h1", {}, "設定")),
     el("div", { class: "settings" },
@@ -507,11 +554,16 @@ function renderSettings() {
         el("div", { class: "goal-list wc-box" },
           goals.length === 0
             ? el("div", { class: "item" }, el("span", {}, "まだ目標がありません"))
-            : goals.map((g) => el("a", { class: "item link", href: `#/goal/${encodeURIComponent(g.id)}` },
-              goalIcon(g.icon), el("span", {}, g.name), icon(CHEVRON))),
+            : goals.map(goalLink),
         ),
         goals.length > 0 ? el("p", { class: "hint list-hint" }, "押すと、名前やアイコンを変えたり、目標を消したりできます。") : null,
       ),
+      // 花壇に植えて「おわりにした」目標（1つもなければ出さない）
+      ended.length > 0 ? el("section", { "aria-labelledby": "s-ended" },
+        el("h2", { id: "s-ended" }, "おわった目標"),
+        el("div", { class: "goal-list wc-box" }, ended.map(goalLink)),
+        el("p", { class: "hint list-hint" }, "花壇に植えて、おわりにした目標です。押すと、ホームに戻したり、消したりできます。"),
+      ) : null,
       dataSection(),
       el("section", { "aria-labelledby": "s-app" },
         el("h2", { id: "s-app" }, "このアプリについて"),
@@ -564,12 +616,22 @@ function renderGoalSettings(id) {
     }
   }
 
+  const ended = goal.status === "done";
+  async function bringBack() {
+    try {
+      await bringBackGoal(goal.id);
+      location.hash = "#/settings";
+      alertBar("ホームに戻しました");
+    } catch (err) { saveFailed(err); }
+  }
+
   async function remove() {
-    // 図鑑は記録から毎回計算するので、目標を消すと図鑑からも消える。咲いていた目標なら、そのことも伝える
+    // 図鑑は記録から毎回計算するので、目標を消すと図鑑からも消える。咲いていた目標なら、そのことも伝える。花壇に植えた花も消える
     const bloomed = goalBloom(goal, listRecords()) !== null;
+    const planted = goal.planted.length > 0;
     const ok = await confirmDialog(
       "この目標を消しますか？",
-      `「${goal.name}」と、${isSteps ? `できたステップ${stepsDone(goal.steps)}つの記録` : `✓した記録${total}日分`}が消えます。${bloomed ? "図鑑からも消えます。" : ""}元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
+      `「${goal.name}」と、${isSteps ? `できたステップ${stepsDone(goal.steps)}つの記録` : `✓した記録${total}日分`}が消えます。${bloomed || planted ? `${[bloomed ? "図鑑" : null, planted ? "花壇" : null].filter(Boolean).join("と")}からも消えます。` : ""}元に戻せません。\n残しておきたいときは、先に設定の「書き出す」で保存してください。`,
       "消す",
     );
     if (!ok) return;
@@ -609,6 +671,10 @@ function renderGoalSettings(id) {
       ),
     ),
     el("div", { class: "submit-area" }, el("button", { type: "submit", class: "pill-btn wc-pill" }, "変更を保存")),
+    ended ? el("div", { class: "danger-area" },
+      el("p", { class: "hint" }, "花壇に植えて、おわりにした目標です。ホームに戻すと、また記録できます（花壇の花はそのまま）。"),
+      el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: bringBack }, "ホームに戻す"),
+    ) : null,
     el("div", { class: "danger-area" },
       el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: remove }, "この目標を消す"),
     ),

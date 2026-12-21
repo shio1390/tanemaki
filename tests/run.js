@@ -8,5 +8,6 @@ import "./zukan.test.js";
 import "./steps.test.js";
 import "./flowers.test.js";
 import "./phrase.test.js";
+import "./garden.test.js";
 import { report } from "./test-lib.js";
 report();

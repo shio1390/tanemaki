@@ -6,6 +6,7 @@ import { ICONS } from "./icons.js";
 import { FLOWERS } from "./flowers.js";
 import { getAll, put, remove, replaceAll, removeGoalWithRecords, requestPersist } from "./db.js";
 import { GOAL_TYPES, validateStepNames, makeSteps, renameSteps, withStepDone } from "./steps.js";
+import { canPlant, legacyPlanted } from "./garden.js";
 
 export const NAME_MAX = 30; // 目標の名前の最大の文字数
 export const LATE_DAYS = 2; // 押し忘れは2日前まで記録できる
@@ -20,6 +21,7 @@ export async function init() {
   // 作った順に並べる（order は作ったときの時刻の数字）
   goals = g.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   records = r;
+  await addPlantedToOldGoals();
   requestPersist();
   notify();
 }
@@ -33,13 +35,35 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
-/** 目標の一覧（作った順）。中身を書き換えられないよう、写しを返す */
+/**
+ * 花壇ができる前（2026-12-21 より前）に作った目標に、植えた日の一覧（planted）を足して保存する。起動したときに1回だけ。
+ * もう次の周へ進んでいる花は、咲いた日に植えたことにする（js/garden.js の legacyPlanted）。
+ * 状態 "collected"（使っていなかった古い値）は "growing" にそろえる
+ */
+async function addPlantedToOldGoals() {
+  for (const goal of goals) {
+    if (Array.isArray(goal.planted) && goal.status !== "collected") continue;
+    const updated = { ...goal, planted: Array.isArray(goal.planted) ? goal.planted : legacyPlanted(goal, records), status: goal.status === "done" ? "done" : "growing" };
+    await put("goals", updated);
+    goals = goals.map((g) => (g.id === goal.id ? updated : g));
+  }
+}
+
+/** 目標の一覧（作った順。おわった目標も入る＝図鑑・花壇・設定用）。中身を書き換えられないよう、写しを返す */
 export function listGoals() {
   return goals.map(copyGoal);
 }
-// ステップ（配列の中のもの）まで写す。写しを書き換えても、元のデータが変わらないように
+
+/** ホームとカレンダーに出す目標（作った順）。花壇に植えて「おわりにした」目標は入れない */
+export function activeGoals() {
+  return goals.filter((g) => g.status !== "done").map(copyGoal);
+}
+
+// ステップ・植えた日（配列の中のもの）まで写す。写しを書き換えても、元のデータが変わらないように
 function copyGoal(g) {
-  return g.steps ? { ...g, steps: g.steps.map((s) => ({ ...s })) } : { ...g };
+  const copy = { ...g, planted: (g.planted ?? []).map((p) => ({ ...p })) };
+  if (g.steps) copy.steps = g.steps.map((s) => ({ ...s }));
+  return copy;
 }
 
 /** 番号をつくる。crypto.randomUUID は古い iPhone（iOS 15.3 以前）や http の場面で使えないので、そのときは代わりの方法で */
@@ -76,7 +100,8 @@ export async function addGoal({ name, icon, flower, type = "daily", steps }) {
     flower,
     createdAt: todayKey(),
     order: Date.now(), // 並べる順番（作った時刻）
-    status: "growing", // 今は "growing" だけを使う（図鑑は記録から計算するので "collected" は使わない。読み込みの点検のために残している）
+    status: "growing", // "growing"＝ホームにある／"done"＝花壇に植えておわりにした（js/garden.js）
+    planted: [], // 花壇に植えた花（1回植えるごとに1つ。{ on: 植えた日, x, y: 場所 }）
   };
   if (type === "steps") goal.steps = makeSteps(steps); // 挑戦する：ステップ5つ（できた日はまだ null）
   await put("goals", goal);
@@ -121,6 +146,40 @@ export async function deleteGoal(id) {
   await removeGoalWithRecords(id);
   goals = goals.filter((g) => g.id !== id);
   records = records.filter((r) => r.goalId !== id);
+  notify();
+}
+
+// ---- 花壇（js/garden.js・docs/requirements.md「花壇」） ----
+
+/**
+ * 咲いた花を花壇の x・y（自分で押した場所）に植える（今日の日付）。
+ * 挑戦する目標は植えたらおわり（ホームから外す）。毎日つづけるは end で選ぶ（true＝おわりにする、false＝つづける）
+ */
+export async function plantFlower(goalId, { end = false, x, y }, today = todayKey()) {
+  const goal = goalOrThrow(goalId);
+  if (!canPlant(goal, records)) throw new Error("植えられる花がありません");
+  const updated = { ...goal, planted: [...(goal.planted ?? []), { on: today, x, y }], status: goal.type === "steps" || end ? "done" : "growing" };
+  await put("goals", updated);
+  goals = goals.map((g) => (g.id === goalId ? updated : g));
+  notify();
+}
+
+/** 植えた花を植えかえる（n 回目に植えた花を、x・y へ）。植えた日は変えない */
+export async function movePlant(goalId, n, x, y) {
+  const goal = goalOrThrow(goalId);
+  if (!goal.planted?.[n]) throw new Error("花が見つかりません");
+  const updated = { ...goal, planted: goal.planted.map((p, i) => (i === n ? { ...p, x, y } : p)) };
+  await put("goals", updated);
+  goals = goals.map((g) => (g.id === goalId ? updated : g));
+  notify();
+}
+
+/** おわった目標をホームに戻す（設定から）。花壇の花はそのまま */
+export async function bringBackGoal(goalId) {
+  const goal = goalOrThrow(goalId);
+  const updated = { ...goal, status: "growing" };
+  await put("goals", updated);
+  goals = goals.map((g) => (g.id === goalId ? updated : g));
   notify();
 }
 

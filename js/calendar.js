@@ -8,7 +8,7 @@ import { stageImage, STAGES } from "./flowers.js";
 import { growth, growsOnNextCheck } from "./growth.js";
 import { prepareCheckGrowth, takeArrived } from "./grow-show.js";
 import { stamp as stampOf, stampImage } from "./stamp.js";
-import { listGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
+import { activeGoals, isDone, totalDays, toggleDone, canRecord } from "./store.js";
 import { STEP_COUNT, stepsDone, nextStep } from "./steps.js";
 import { phrased } from "./phrase.js";
 
@@ -52,7 +52,7 @@ export function calendarImages(goals) {
  * @param {(err: Error) => void} onSaveFailed 保存に失敗したときに呼ぶ
  */
 export function renderCalendar(onSaveFailed) {
-  const goals = listGoals();
+  const goals = activeGoals(); // 花壇に植えて「おわりにした」目標は出さない（図鑑・花壇には残る）
   const today = todayKey();
   if (goals.length === 0) {
     return el("div", {},

@@ -14,7 +14,7 @@
 // 開発中の PC（localhost）だけは今までどおり「まずネット → だめなら写し」。直したファイルがすぐ反映されるように。
 
 // どのファイルを変えたときも、この名前を変える（新しい版を取りに行き、古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.6-calendar-fit";
+const CACHE = "tanemaki-v0.7-garden";
 
 const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
@@ -40,6 +40,8 @@ const PRECACHE = [
   "js/preload.js",
   "js/zukan.js",
   "js/zukan-view.js",
+  "js/garden.js",
+  "js/garden-view.js",
   "js/reminder.js",
   "js/icons.js",
   "js/stamp.js",
@@ -52,6 +54,7 @@ const PRECACHE = [
   ...FLOWERS.map((f) => `assets/flowers/${f}/seed_pick.webp`),
   ...UI.map((name) => `assets/ui/${name}.webp`),
   ...FLOWERS.flatMap((f) => STAGES.flatMap((s) => [`assets/flowers/${f}/${s}.webp`, `assets/flowers/${f}/silhouette/${s}.webp`, `assets/flowers/${f}/stamp/${s}.webp`])),
+  ...FLOWERS.flatMap((f) => [`assets/flowers/${f}/garden/leaf.webp`, `assets/flowers/${f}/garden/flower.webp`]), // 花壇（葉と花の2枚）
 ];
 
 // 入れたとき：一覧のファイルを全部取っておく。

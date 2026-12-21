@@ -23,7 +23,8 @@
 1. シルエット（✓前の絵）：リポジトリの一番上で `python tools/watercolor/make_silhouettes.py sunflower` → `assets/flowers/sunflower/silhouette/`
 2. スタンプ：`tools/stamps/make_stamps.py` の `FLOWERS` に key を足し、`STAMP_COLORS` に**その花の色**（暗い色・明るい色の2つ）を1行足して `python tools/stamps/make_stamps.py` → `assets/flowers/sunflower/stamp/`。種・芽が丸い形で大きく見えるときは `SCALE_BY_FLOWER` で小さくする
 3. 種選びの絵 `assets/flowers/sunflower/seed_pick.webp`：300×300 の透過 WebP。**種の絵を三粒**、少し向きを変えて真ん中に置く（ほかの花と同じ並べ方にして、選択肢の見た目の重さをそろえる）
-4. 種選び画面にほかの種と並べた画像と、✓前／✓後・スタンプの比較画像をしおに見せる。**何の花か分からないこと**も確かめる（花の名前は図鑑まで秘密）
+4. 花壇の絵（葉と花の2枚）：`python tools/garden/split_layers.py sunflower` → `assets/flowers/sunflower/garden/`（leaf.webp・flower.webp）。色で自動に分けるので、うまく分かれないところは、しおが手で直した絵に差し替えてよい（プログラムを回し直すと上書きされる）。葉が少ない花は、しおが花壇用に描き直した絵を `tools/garden/sources/<花>.webp`（600×600 透過）に置くと、そちらから作る
+5. 種選び画面にほかの種と並べた画像と、✓前／✓後・スタンプの比較画像をしおに見せる。**何の花か分からないこと**も確かめる（花の名前は図鑑まで秘密）
 
 ## 4. アプリに加える
 - `js/flowers.js` の `FLOWERS` に1行足す：
@@ -31,6 +32,7 @@
   - `zukanZoom: [種, 芽]`：図鑑の花のページで種と芽を何倍に大きくするか。
     `葉の% × 段階の割合 ÷ 0.78 ÷ その段階の実際の%`（段階の割合は種0.60・芽0.68。make_stamps.py の SCALE と同じ）。
     例：ガーベラの種 = 58% × 0.60 ÷ 0.78 ÷ 19% ≒ 2.34。大きすぎると感じたら、しおに見せて小さくする
+  - `gardenSize`：花壇での絵の大きさ（pt、幅360ptの花壇のとき）。**絵の中の花1輪が、実際の花の直径の差に近く見えるように**決める（差は少しちぢめる。今の花：アルストロメリア50・スイートピー83（この2つは花壇用に描き直した絵）・ガーベラ110・ひまわり120。考え方は flowers.js のコメント）。花壇の比較画像をしおに見せて決める
 - `sw.js` の `FLOWERS` に key を足し、`CACHE` の名前を変える（オフライン用に絵を取っておくため）
 - `css/app.css` の「育つ瞬間の大きな演出」に、その花の淡い色 `--glow` を1行足す（`.grow-show[data-flower="…"]`）
 - 絵がまだそろっていない花は `ready: false` にしておけば、種選びに出ない
