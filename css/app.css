@@ -179,13 +179,14 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
   background: var(--bg); border-top: 1px solid var(--line);
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); /* ホーム・カレンダー・花壇・図鑑・設定 */
 }
 .tabbar a, .tabbar span {
   min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   font-size: 11px; color: var(--sub); text-decoration: none; -webkit-tap-highlight-color: transparent;
 }
 .tabbar svg { width: 24px; height: 24px; }
+.tabbar svg.garden-icon { stroke-width: 1.6; } /* 花壇はレンガの線が多いので細く */
 .tabbar a[aria-current="page"] { color: var(--green); font-weight: 700; }
 .tabbar .disabled { color: var(--disabled); }
 
@@ -469,3 +470,47 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
 .step-btn .step-name { flex-grow: 1; min-width: 0; overflow-wrap: anywhere; }
 .step-btn .step-date { font-size: 12px; color: var(--sub); flex-shrink: 0; }
 
+
+/* ---- 花壇（js/garden-view.js・docs/requirements.md「花壇」） ---- */
+/* ホームの✓の場所の「花壇に植える」（→と花壇の線のアイコン。✓より線を細く、少し大きく） */
+.tile .check.plant svg { width: 26px; height: 26px; stroke-width: 1.7; }
+/* 植えるときに選ぶ「つづける／おわりにする」 */
+.plant-choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px; margin: 0 0 10px;
+  padding: 8px 14px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+}
+.plant-choice:active { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
+.plant-title { font-size: 15px; font-weight: 700; }
+.plant-sub { font-size: 12px; color: var(--sub); line-height: 1.5; }
+/* 花壇：水彩の枠の中に、濃い土の色。葉を全部下、花を全部上に重ねる。位置と大きさは js が % で入れる */
+.garden-wrap { padding: 4px 12px 24px; }
+.garden-frame { max-width: 480px; margin: 0 auto; background: #5E4636; background-clip: padding-box; } /* 濃い土の色（ウッドチップ風。2026-12-21 しお）。手描きの土の絵が届いたら差し替える */
+.garden { position: relative; width: 100%; overflow: hidden; }
+.garden.picking { cursor: crosshair; }
+.garden img.lifting { opacity: 0.35; } /* 植えかえ中の花 */
+.garden-note { margin: 0 24px 10px; text-align: center; font-size: 13px; line-height: 1.8; color: var(--sub); }
+/* 場所を選んでいるあいだの帯：植える花の小さな絵・説明・やめる */
+.pick-bar { margin: 0 12px 10px; padding: 6px 10px; display: flex; align-items: center; gap: 8px; }
+.pick-bar img { width: 44px; height: 44px; flex-shrink: 0; }
+.pick-bar p { flex-grow: 1; margin: 0; font-size: 14px; font-weight: 700; }
+.pick-bar .data-btn { width: auto; min-width: 76px; margin: 0; flex-shrink: 0; }
+.garden img, .garden .g-hit { position: absolute; height: auto; display: block; }
+.garden img { pointer-events: none; aspect-ratio: 1; }
+.garden .g-hit { aspect-ratio: 1; border: none; border-radius: 50%; background: transparent; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.garden .g-hit:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
+/* 押した花の目印（花のうしろに、うっすら山吹色のにじみ） */
+.garden .g-glow { position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(242, 196, 80, 0.55) 0%, rgba(242, 196, 80, 0.3) 40%, rgba(242, 196, 80, 0) 70%); } /* 山吹色（育つ日の✓と同じ系統）。明るい土でも濃い土でも見える */
+/* 花を押したときの札：画面の下（下のバーのすぐ上）に張りつける */
+.garden-wrap.with-tag { padding-bottom: 150px; } /* 札の下にかくれた花も、スクロールすれば見えるように */
+.garden-tag {
+  position: fixed; left: 8px; right: 8px; z-index: 9; max-width: 464px; margin: 0 auto;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 6px);
+  padding: 4px 8px; background: var(--bg); background-clip: padding-box; display: flex; align-items: center; gap: 10px;
+}
+.garden-tag .tag-art { width: 64px; height: 64px; flex-shrink: 0; }
+.garden-tag .tag-body { flex-grow: 1; min-width: 0; }
+.garden-tag .tag-goal { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.garden-tag .tag-goal svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; color: var(--sub); }
+.garden-tag .tag-date { margin: 2px 0 6px; font-size: 13px; color: var(--sub); }
+.garden-tag .tag-buttons { display: flex; gap: 8px; }
+.garden-tag .tag-buttons .data-btn { flex: 1; margin: 0; }

@@ -6,12 +6,16 @@ import { toKey, fromKey, todayKey } from "./date.js";
 import { ICONS } from "./icons.js";
 import { FLOWERS } from "./flowers.js";
 import { GOAL_TYPES, STEP_COUNT, STEP_NAME_MAX } from "./steps.js";
+import { GOAL_STATUSES, GARDEN_WIDTH, GARDEN_MAX_HEIGHT, legacyPlanted } from "./garden.js";
 
 export const APP_ID = "tanemaki";
-export const DATA_VERSION = 2; // データの形を変えたら上げる。
-// 版の歴史：1＝毎日つづけるだけ／2＝「挑戦する」目標（type "steps" と steps）を足した（2026-12-11）
-// 読める版：1 と 2。1 のファイルは「全部が毎日つづける」として読む（1 の目標に steps はないので、そのままでよい）
-export const READABLE_VERSIONS = [1, 2];
+export const DATA_VERSION = 3; // データの形を変えたら上げる。
+// 版の歴史：1＝毎日つづけるだけ／2＝「挑戦する」目標（type "steps" と steps）を足した（2026-12-11）／
+//          3＝花壇（植えた花 planted＝{ on: 植えた日, x, y: 場所 } と、状態 "done"＝植えておわりにした）を足した（2026-12-21）
+// 読める版：1・2・3。1 のファイルは「全部が毎日つづける」として読む（1 の目標に steps はないので、そのままでよい）。
+// 1・2 のファイルには植えた日がないので、アプリを新しくしたときと同じ決まりで足す（js/garden.js の legacyPlanted）
+export const READABLE_VERSIONS = [1, 2, 3];
+const PLANTED_MAX = 1000; // 1つの目標で植えられる数の上限（30日ごとに1回なら80年分。おかしなファイルを止めるため）
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB より大きいファイルは読まない（文字だけなら十分すぎる大きさ）
 const NAME_MAX = 30;
 const MEMO_MAX = 200;
@@ -66,6 +70,8 @@ export function parseImport(text, today = todayKey()) {
     if (recordIds.has(r.id)) throw new Error("同じ日の記録が2つあります");
     recordIds.add(r.id);
   }
+  // 1・2 の版には植えた日がない：アプリを新しくしたときと同じ決まりで足す
+  for (const g of goals) if (g.planted === null) g.planted = legacyPlanted(g, records);
   return { goals, records };
 }
 
@@ -91,9 +97,33 @@ function cleanGoal(g, n, version, today) {
   if (!FLOWERS.some((f) => f.key === goal.flower)) throw new Error(`${where}の種が正しくありません`);
   if (!isDateKey(goal.createdAt)) throw new Error(`${where}の作った日が正しくありません`);
   if (typeof goal.order !== "number" || !Number.isFinite(goal.order)) throw new Error(`${where}の並び順が正しくありません`);
-  if (goal.status !== "growing" && goal.status !== "collected") throw new Error(`${where}の状態が正しくありません`);
+  // 状態：1・2 の版は "growing"（と使っていなかった "collected"）だけ → どちらも "growing" に。3 の版は "growing" か "done"
+  const statuses = version >= 3 ? GOAL_STATUSES : ["growing", "collected"];
+  if (!statuses.includes(goal.status)) throw new Error(`${where}の状態が正しくありません`);
+  if (goal.status === "collected") goal.status = "growing";
   if (goal.type === "steps") goal.steps = cleanSteps(g.steps, where, goal.createdAt, today);
+  goal.planted = version >= 3 ? cleanPlanted(g.planted, where, goal, today) : null; // null は記録を読んだあとに足す
   return goal;
+}
+
+/**
+ * 花壇に植えた花の一覧を確かめて作り直す（版3から）。1つは { on, x, y }。
+ * on：実在する日付で、作った日より前でも今日より後でもなく、古い順。挑戦する目標は1回まで（咲くのは1回だけのため）
+ * x・y：花壇の中の場所（x は 0〜360、y は 0〜5000 の数）。どちらも null なら「場所なし＝自動で並べる」
+ */
+function cleanPlanted(planted, where, goal, today) {
+  const at = `${where}の植えた花`;
+  if (!Array.isArray(planted) || planted.length > (goal.type === "steps" ? 1 : PLANTED_MAX)) throw new Error(`${at}が正しくありません`);
+  const inRange = (v, max) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+  return planted.map((p, i) => {
+    if (!isPlainObject(p)) throw new Error(`${at}が正しくありません`);
+    const { on } = p;
+    if (!isDateKey(on) || on < goal.createdAt || on > today || (i > 0 && on < planted[i - 1].on)) throw new Error(`${at}の日付が正しくありません`);
+    const x = p.x ?? null, y = p.y ?? null;
+    const noSpot = x === null && y === null;
+    if (!noSpot && !(inRange(x, GARDEN_WIDTH) && inRange(y, GARDEN_MAX_HEIGHT))) throw new Error(`${at}の場所が正しくありません`);
+    return { on, x, y };
+  });
 }
 
 /**

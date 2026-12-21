@@ -2,7 +2,7 @@ import { test, equal, throws } from "./test-lib.js";
 import { buildExport, parseImport, exportFileName, isDateKey, summarize } from "../js/backup.js";
 import { makeSteps, withStepDone } from "../js/steps.js";
 
-const goal = { id: "g1", name: "爪をかまない", icon: "hand", type: "daily", flower: "alstroemeria", createdAt: "2026-12-01", order: 1, status: "growing" };
+const goal = { id: "g1", name: "爪をかまない", icon: "hand", type: "daily", flower: "alstroemeria", createdAt: "2026-12-01", order: 1, status: "growing", planted: [] };
 const rec = { id: "g1:2026-12-10", goalId: "g1", date: "2026-12-10", done: true, memo: "" };
 const valid = () => buildExport([goal], [rec], new Date(2026, 11, 11, 9));
 const text = (obj) => JSON.stringify(obj);
@@ -11,11 +11,11 @@ test("書き出して読み込むと、同じ目標と記録に戻る", () => {
   const back = parseImport(text(valid()));
   equal(back.goals, [goal]); equal(back.records, [rec]);
 });
-test("書き出しに app と version が入っている", () => { const d = valid(); equal([d.app, d.version, d.exportedAt], ["tanemaki", 2, "2026-12-11"]); });
+test("書き出しに app と version が入っている", () => { const d = valid(); equal([d.app, d.version, d.exportedAt], ["tanemaki", 3, "2026-12-11"]); });
 test("ファイル名は tanemaki-日付.json", () => equal(exportFileName(new Date(2026, 11, 11, 0, 30)), "tanemaki-2026-12-11.json"));
 test("JSON でないファイルは拒む", () => throws(() => parseImport("こんにちは")));
 test("ほかのアプリのファイルは拒む", () => throws(() => parseImport(text({ ...valid(), app: "other" }))));
-test("知らない版（3）のファイルは拒む", () => throws(() => parseImport(text({ ...valid(), version: 3 }))));
+test("知らない版（4）のファイルは拒む", () => throws(() => parseImport(text({ ...valid(), version: 4 }))));
 test("目標の欄がないファイルは拒む", () => { const d = valid(); delete d.goals; throws(() => parseImport(text(d))); });
 test("名前が空・長すぎる目標は拒む", () => {
   throws(() => parseImport(text({ ...valid(), goals: [{ ...goal, name: "  " }] })));
@@ -42,7 +42,7 @@ test("isDateKey：正しい日付だけ true", () => { equal(isDateKey("2026-12-
 const NAMES = ["二重跳び3回", "二重跳び10回", "あやとび10回", "ハヤブサ1回", "ハヤブサ10回"];
 const TODAY = "2026-12-11";
 const stepGoal = { id: "s1", name: "なわとびハヤブサ", icon: "shoe", type: "steps", flower: "gerbera", createdAt: "2026-12-01", order: 2, status: "growing",
-  steps: withStepDone(makeSteps(NAMES), 0, "2026-12-03") };
+  steps: withStepDone(makeSteps(NAMES), 0, "2026-12-03"), planted: [] };
 const withSteps = (g = stepGoal) => ({ ...valid(), goals: [goal, g] });
 const sgSteps = (fn) => ({ ...stepGoal, steps: fn(stepGoal.steps.map((s) => ({ ...s }))) });
 
@@ -101,3 +101,43 @@ test("挑戦する目標のできたステップも数え、最後の日に含�
   equal(s.checks, 1); equal(s.steps, 1); equal(s.latest, "2026-12-11");
 });
 test("記録がないときは最後の日なし", () => equal(summarize({ goals: [], records: [] }).latest, null));
+
+// ---- 版3：花壇（2026-12-21） ----
+const days = (n, from = "2026-11-01") => Array.from({ length: n }, (_, i) => {
+  const d = new Date(2026, 10, 1 + i, 12); const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return { id: `g1:${date}`, goalId: "g1", date, done: true, memo: "" };
+});
+const oldGoal = { ...goal, createdAt: "2026-11-01" };
+test("版3：植えた日と「おわった」状態が、書き出して読み込むと同じに戻る", () => {
+  const g = { ...oldGoal, status: "done", planted: [{ on: "2026-11-30", x: 120.5, y: 80 }, { on: "2026-12-01", x: null, y: null }] };
+  const back = parseImport(text({ ...valid(), goals: [g], records: days(30) }), "2026-12-21");
+  equal(back.goals[0], g);
+});
+test("版3：植えた花がない・日付でない・未来・作った日より前・古い順でないものは拒む", () => {
+  const T = "2026-12-21";
+  const bad = (planted) => throws(() => parseImport(text({ ...valid(), goals: [{ ...oldGoal, planted }], records: [] }), T));
+  const at = (on) => ({ on, x: 10, y: 10 });
+  bad(undefined); bad("2026-12-01"); bad(["2026-12-01"]); bad([at("2026-13-01")]); bad([at("2026-12-22")]); bad([at("2026-10-31")]); bad([at("2026-12-10"), at("2026-12-01")]);
+});
+test("版3：場所が花壇の外・数でない・片方だけ null のものは拒む", () => {
+  const T = "2026-12-21";
+  const bad = (x, y) => throws(() => parseImport(text({ ...valid(), goals: [{ ...oldGoal, planted: [{ on: "2026-12-01", x, y }] }], records: [] }), T));
+  bad(-1, 10); bad(361, 10); bad(10, 5001); bad("10", 10); bad(10, null);
+});
+test("版3：植えた花の知らない項目は捨てる", () => {
+  const back = parseImport(text({ ...valid(), goals: [{ ...oldGoal, planted: [{ on: "2026-12-01", x: 1, y: 2, evil: "<img>" }] }], records: [] }), "2026-12-21");
+  equal(back.goals[0].planted, [{ on: "2026-12-01", x: 1, y: 2 }]);
+});
+test("版3：挑戦する目標の植えた日は1つまで", () => {
+  throws(() => parseImport(text(withSteps({ ...stepGoal, planted: [{ on: "2026-12-05", x: 1, y: 1 }, { on: "2026-12-06", x: 1, y: 1 }] })), TODAY));
+});
+test("版3：知らない状態は拒む・版2の collected は育成中として読む", () => {
+  throws(() => parseImport(text({ ...valid(), goals: [{ ...goal, status: "collected" }] }), TODAY));
+  equal(parseImport(text({ ...valid(), version: 2, goals: [{ ...goal, status: "collected" }] }), TODAY).goals[0].status, "growing");
+  throws(() => parseImport(text({ ...valid(), version: 2, goals: [{ ...goal, status: "done" }] }), TODAY));
+});
+test("版2 のファイル：次の周へ進んだ花は咲いた日に植えたことにする（今咲いている花は植えない）", () => {
+  const T = "2026-12-21";
+  const v2 = (n) => parseImport(text({ ...valid(), version: 2, goals: [{ ...oldGoal, planted: [{ on: "2026-11-02" }] }], records: days(n) }), T).goals[0].planted.map((p) => p.on);
+  equal(v2(29), []); equal(v2(30), []); equal(v2(31), ["2026-11-30"]); equal(v2(51), ["2026-11-30"]);
+});
