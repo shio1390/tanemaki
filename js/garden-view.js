@@ -1,8 +1,8 @@
 // 花壇の画面（2026-12-21 しお決定。くわしくは docs/requirements.md「花壇」）。
 // 植えた花を、自分で選んだ場所に並べる（花壇ができる前の花は、植えた順に自動で並べる）。花の名前は出さない（花の名前は図鑑の中だけ）。
-// ・植えるとき：ホームの「花壇に植える」→ この画面が開く →「植えたい場所を押してください」→ 押した場所に植わる
-// ・植えかえ：花を押す → 札の「植えかえる」→ 新しい場所を押す
-// 押した場所に1回で植える形にした（指で引きずる形は、iPhone で画面のスクロールとぶつかりやすいため）
+// ・植えるとき：ホームの「花壇に植える」→ この画面が開き、植える花がうすく出る → 指で動かす（花壇のほかの場所を押してもそこへ移る）→ もう一度その花を押すと植わる（2026-12-21 しお）
+// ・植えかえ：花を押す → 札の「植えかえる」→ 同じように動かして、もう一度押す
+// 指で引きずれるのは、うすい花の上だけ（touch-action: none）。ほかの場所を指でなぞると、ふつうに画面がスクロールする
 import { el } from "./dom.js";
 import { formatJa } from "./date.js";
 import { goalIcon } from "./icons.js";
@@ -10,7 +10,8 @@ import { findFlower, gardenImage } from "./flowers.js";
 import { listGoals, findGoal, plantFlower, movePlant } from "./store.js";
 import { gardenFlowers, placeGarden, clampSpot, repeatScale, GARDEN_WIDTH } from "./garden.js";
 
-// 今の操作。null＝見るだけ／{ kind: "plant", goalId, end }＝植える場所を選んでいる／{ kind: "move", goalId, n }＝植えかえる場所を選んでいる
+// 今の操作。null＝見るだけ／{ kind: "plant", goalId, end, spot }＝植える場所を選んでいる／{ kind: "move", goalId, n, spot }＝植えかえる場所を選んでいる
+// spot＝うすく出している花の真ん中（pt）。null なら最初の場所に出す
 let mode = null;
 // 押して札を出している花の key（なければ null）
 let selected = null;
@@ -19,7 +20,7 @@ const rerender = () => document.dispatchEvent(new Event("tanemaki:rerender"));
 
 /** ホームから：花壇を開いて、植える場所を選んでもらう。end＝植えたらおわりにするか */
 export function startPlanting(goalId, end) {
-  mode = { kind: "plant", goalId, end };
+  mode = { kind: "plant", goalId, end, spot: null };
   selected = null;
   if (location.hash === "#/garden") rerender();
   else location.hash = "#/garden";
@@ -80,29 +81,20 @@ export function renderGarden() {
   const bed = el("div", { class: `garden${mode ? " picking" : ""}` }, layer("leaf"), glow, layer("flower"), hits);
   bed.style.aspectRatio = `${GARDEN_WIDTH} / ${height}`;
   if (mode) {
-    // 押した場所（画面の点）を、花壇の中の場所（pt）に直して植える
+    const flowerKey = planting ? planting.flower : moving.flower;
     const size = planting ? sizeOf(planting.flower, planting.planted.length) : sizeOf(moving.flower, moving.n);
-    bed.addEventListener("click", async (e) => {
-      const rect = bed.getBoundingClientRect();
-      const spot = clampSpot((e.clientX - rect.left) / rect.width * GARDEN_WIDTH, (e.clientY - rect.top) / rect.height * height, size, height);
-      const doing = mode;
-      if (!doing) return;
-      mode = null; // 二度押しで2本植わらないように、すぐ見るだけに戻す
-      try {
-        if (doing.kind === "plant") {
-          await plantFlower(doing.goalId, { end: doing.end, ...spot });
-          toast("花壇に植えました");
-        } else {
-          await movePlant(doing.goalId, doing.n, spot.x, spot.y);
-        }
-      } catch (err) {
-        console.error(err);
-        toast("植えられませんでした。もう一度ためしてください");
-        rerender();
-      }
-    });
+    // 最初の場所：植えかえは今の場所。植えるときは、植わっている花のすぐ下の真ん中（ほかの花に重ならず、見つけやすいように）
+    const first = !mode.spot;
+    if (first) {
+      const now = moving ? positions[flowers.indexOf(moving)] : null;
+      const below = flowers.length ? Math.max(...positions.map((p) => p.y + p.size)) + size * 0.3 : 180;
+      mode.spot = clampSpot(now ? now.x + now.size / 2 : GARDEN_WIDTH / 2, now ? now.y + now.size / 2 : below, size, height);
+    }
+    const ghost = ghostFlower(bed, flowerKey, size, height, place);
+    bed.appendChild(ghost);
+    // 花がたくさん植わって花壇が長いときも、うすい花が画面に見えるように
+    if (first) requestAnimationFrame(() => ghost.scrollIntoView({ block: "nearest" }));
   }
-
   return el("div", {},
     el("header", { class: "page-head" }, el("h1", {}, "花壇")),
     mode ? pickBar(planting, moving) : null,
@@ -119,9 +111,87 @@ function pickBar(planting, moving) {
   const flowerKey = planting ? planting.flower : moving.flower;
   return el("div", { class: "pick-bar wc-box-s-light", role: "status" },
     el("img", { src: gardenImage(flowerKey, "flower"), alt: "", width: 44, height: 44 }),
-    el("p", {}, planting ? "植えたい場所を押してください" : "新しい場所を押してください"),
+    el("p", {}, "花を指で動かして、", el("br"), planting ? "もう一度押すと植わります" : "もう一度押すと植えかえます"),
     el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => { mode = null; if (planting) location.hash = "#/home"; else rerender(); } }, "やめる"),
   );
+}
+
+/**
+ * 植える（植えかえる）花を、うすく出す。指で引きずって動かし、動かさずに押すとそこに植わる。
+ * 花壇のほかの場所を押すと、うすい花がそこへ移る（植えるのは、うすい花を押したときだけ）
+ */
+function ghostFlower(bed, flowerKey, size, height, place) {
+  const hit = Math.max(44, size * 0.6); // 押せる範囲：花の真ん中あたり。小さい花でも 44pt 以上
+  const ghost = el("button", { type: "button", class: "g-ghost", "aria-label": mode.kind === "plant" ? "ここに植える" : "ここに植えかえる" },
+    el("span", { class: "g-glow", "aria-hidden": "true" }),
+    el("img", { src: gardenImage(flowerKey, "leaf"), alt: "", width: 400, height: 400 }),
+    el("img", { src: gardenImage(flowerKey, "flower"), alt: "", width: 400, height: 400 }));
+  const hitArea = el("span", { class: "g-ghost-hit", "aria-hidden": "true" });
+  hitArea.style.width = `${(hit / size) * 100}%`;
+  ghost.appendChild(hitArea);
+  const moveTo = (spot) => {
+    mode.spot = spot;
+    place(ghost, { x: spot.x - size / 2, y: spot.y - size / 2, size });
+  };
+  moveTo(mode.spot);
+  // 画面の点 → 花壇の中の場所（pt）
+  const toSpot = (clientX, clientY) => {
+    const rect = bed.getBoundingClientRect();
+    return clampSpot((clientX - rect.left) / rect.width * GARDEN_WIDTH, (clientY - rect.top) / rect.height * height, size, height);
+  };
+
+  // 指で引きずる。少しでも動かしたら「動かした」扱いにして、指をはなしても植えない
+  let drag = null;
+  hitArea.addEventListener("pointerdown", (e) => {
+    hitArea.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: mode.spot, moved: false };
+    ghost.classList.add("dragging");
+  });
+  hitArea.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; // 押したときの指のぶれは動かしたことにしない
+    drag.moved = true;
+    const rect = bed.getBoundingClientRect();
+    const k = GARDEN_WIDTH / rect.width;
+    moveTo(clampSpot(drag.from.x + (e.clientX - drag.x) * k, drag.from.y + (e.clientY - drag.y) * k, size, height));
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    ghost.classList.remove("dragging");
+    ghost.dataset.moved = drag.moved ? "1" : "";
+    drag = null;
+  };
+  hitArea.addEventListener("pointerup", endDrag);
+  hitArea.addEventListener("pointercancel", endDrag);
+
+  ghost.addEventListener("click", (e) => {
+    e.stopPropagation(); // 花壇の「そこへ移す」は動かさない
+    if (ghost.dataset.moved === "1") { ghost.dataset.moved = ""; return; } // 引きずったあとは植えない
+    plantHere();
+  });
+  // 花壇のほかの場所を押したら、うすい花をそこへ移す
+  bed.addEventListener("click", (e) => moveTo(toSpot(e.clientX, e.clientY)));
+  return ghost;
+}
+
+/** うすい花の場所に植える（植えかえる） */
+async function plantHere() {
+  const doing = mode;
+  if (!doing) return;
+  mode = null; // 二度押しで2本植わらないように、すぐ見るだけに戻す
+  const { x, y } = doing.spot;
+  try {
+    if (doing.kind === "plant") {
+      await plantFlower(doing.goalId, { end: doing.end, x, y });
+      toast("花壇に植えました");
+    } else {
+      await movePlant(doing.goalId, doing.n, x, y);
+    }
+  } catch (err) {
+    console.error(err);
+    toast("植えられませんでした。もう一度ためしてください");
+    rerender();
+  }
 }
 
 /**
@@ -137,7 +207,7 @@ function tagPanel(f) {
       el("p", { class: "tag-date" }, `${formatJa(f.plantedOn)}に植えた`),
       el("div", { class: "tag-buttons" },
         el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => { selected = null; rerender(); } }, "とじる"),
-        el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: () => { selected = null; mode = { kind: "move", goalId: f.goal.id, n: f.n }; rerender(); } }, "植えかえる"),
+        el("button", { type: "button", class: "data-btn wc-box-s wc-soft", onclick: () => { selected = null; mode = { kind: "move", goalId: f.goal.id, n: f.n, spot: null }; rerender(); } }, "植えかえる"),
       ),
     ),
   );

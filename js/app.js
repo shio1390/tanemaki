@@ -318,10 +318,11 @@ async function plantSteps(goal) {
 /** 毎日つづける目標：植えたあと、つづける（次の周へ）か、おわりにするかを選ぶ */
 function openPlantSheet(goal) {
   const total = totalDays(goal.id);
-  // 選んだら花壇が開き、植えたい場所を押して植える（js/garden-view.js）
+  // 選んだら花壇が開き、うすく出た花を動かして、もう一度押して植える（js/garden-view.js）
   const choice = (title, sub, end) => el("button", { type: "button", class: "plant-choice wc-box-s-light", onclick: () => { dialog.close(); startPlanting(goal.id, end); } },
     el("span", { class: "plant-title" }, title), el("span", { class: "plant-sub" }, sub));
-  const dialog = el("dialog", { class: "step-sheet wc-box", "aria-label": `${goal.name}の花を花壇に植える` },
+  // tabindex＝開いたとき、最初の選択肢ではなく画面そのものに注目を置く（最初の選択肢が選ばれて見えないように）
+  const dialog = el("dialog", { class: "step-sheet wc-box", tabindex: "-1", "aria-label": `${goal.name}の花を花壇に植える` },
     el("p", { class: "sheet-goal" }, goalIcon(goal.icon), el("span", {}, goal.name)),
     el("h2", {}, "花壇に植えます"),
     choice("植えて、つづける", `ホームに残り、次の周の種から育てます（${total + 1}日目から）`, false),
@@ -331,6 +332,7 @@ function openPlantSheet(goal) {
   dialog.addEventListener("close", () => dialog.remove());
   document.body.appendChild(dialog);
   dialog.showModal();
+  dialog.focus();
 }
 
 function stepsRow(goal) {

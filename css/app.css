@@ -479,7 +479,9 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px; margin: 0 0 10px;
   padding: 8px 14px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
 }
-.plant-choice:active { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
+/* 押したとき・選んでいるときは、ほかの画面と同じく水彩の枠を濃くするだけ（ブラウザの青や黒の線は出さない。2026-12-21 しお） */
+.plant-choice:focus, dialog.step-sheet:focus { outline: none; }
+.plant-choice:active, .plant-choice:focus-visible { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
 .plant-title { font-size: 15px; font-weight: 700; }
 .plant-sub { font-size: 12px; color: var(--sub); line-height: 1.5; }
 /* 花壇：水彩の枠の中に、濃い土の色。葉を全部下、花を全部上に重ねる。位置と大きさは js が % で入れる */
@@ -498,6 +500,16 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
 .garden img { pointer-events: none; aspect-ratio: 1; }
 .garden .g-hit { aspect-ratio: 1; border: none; border-radius: 50%; background: transparent; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .garden .g-hit:focus-visible { outline: 3px solid var(--green-deep); outline-offset: 2px; }
+/* 植える（植えかえる）花：うすく出して、指で動かす。押せるのは真ん中の丸だけ（そこだけ指で引きずってもスクロールしない） */
+.garden .g-ghost { position: absolute; aspect-ratio: 1; padding: 0; border: none; background: none; pointer-events: none; }
+.garden .g-ghost img, .garden .g-ghost .g-glow { left: 0; top: 0; width: 100%; opacity: 0.6; }
+.garden .g-ghost.dragging img { opacity: 0.8; }
+.garden .g-ghost-hit {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); aspect-ratio: 1; border-radius: 50%;
+  pointer-events: auto; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent;
+}
+.garden .g-ghost:focus { outline: none; }
+.garden .g-ghost:focus-visible .g-ghost-hit { outline: 3px solid var(--green-deep); outline-offset: 2px; }
 /* 押した花の目印（花のうしろに、うっすら山吹色のにじみ） */
 .garden .g-glow { position: absolute; aspect-ratio: 1; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(242, 196, 80, 0.55) 0%, rgba(242, 196, 80, 0.3) 40%, rgba(242, 196, 80, 0) 70%); } /* 山吹色（育つ日の✓と同じ系統）。明るい土でも濃い土でも見える */
 /* 花を押したときの札：画面の下（下のバーのすぐ上）に張りつける */
