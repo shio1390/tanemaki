@@ -396,6 +396,9 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .zukan-hero { display: flex; flex-direction: column; align-items: center; padding: 0 16px 4px; }
 .zukan-hero img { width: 200px; height: 200px; display: block; }
 .zukan-hero .flower-name { margin: 2px 0 0; font-size: 24px; font-weight: 700; }
+/* 花言葉：名前の下に小さく。長いときは「」のまとまりごとに折り返す */
+.zukan-hero .hanakotoba { margin: 2px 0 0; display: flex; flex-wrap: wrap; justify-content: center; font-size: 13px; color: var(--sub); }
+.zukan-hero .hanakotoba .word { white-space: nowrap; }
 .zukan-goals { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 12px; }
 /* 目標タイプごとのまとまり（毎日つづける／挑戦する） */
 .zukan-type { padding-top: 8px; }

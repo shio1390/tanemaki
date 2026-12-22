@@ -13,11 +13,13 @@
 //   絵ごとに花1輪の占める割合がちがう（スイートピーは小さな花がいくつも、ひまわりは大きな1輪）ので、絵の大きさの比と花の大きさの比は同じではない。
 //   アルストロメリアとスイートピーは、しおが花壇用に描き直した絵（tools/garden/sources/）を使う。絵の中の花の大きさがちがうので、
 //   花1輪の見た目が前と同じ（約37pt）になるように合わせた
+// hanakotoba：図鑑の花のページで、名前の下に出す花言葉（2つ）。花言葉は決まった1つの正解がないので、
+//   公的機関のページに載っているものから、前向きなものを選んだ（出典は docs/design.md の「花言葉」）。
 export const FLOWERS = [
-  { key: "alstroemeria", label: "1つ目の種", name: "アルストロメリア", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.8], gardenSize: 50 },
-  { key: "gerbera", label: "2つ目の種", name: "ガーベラ", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true, zukanZoom: [2.34, 1.44], gardenSize: 110 },
-  { key: "sweetpea", label: "3つ目の種", name: "スイートピー", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true, zukanZoom: [1.9, 1.45], gardenSize: 83 },
-  { key: "sunflower", label: "4つ目の種", name: "ひまわり", seedPick: "assets/flowers/sunflower/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.44], gardenSize: 120 },
+  { key: "alstroemeria", label: "1つ目の種", name: "アルストロメリア", seedPick: "assets/flowers/alstroemeria/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.8], gardenSize: 50, hanakotoba: ["持続", "未来への憧れ"] },
+  { key: "gerbera", label: "2つ目の種", name: "ガーベラ", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true, zukanZoom: [2.34, 1.44], gardenSize: 110, hanakotoba: ["希望", "常に前進"] },
+  { key: "sweetpea", label: "3つ目の種", name: "スイートピー", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true, zukanZoom: [1.9, 1.45], gardenSize: 83, hanakotoba: ["門出", "優しい思い出"] },
+  { key: "sunflower", label: "4つ目の種", name: "ひまわり", seedPick: "assets/flowers/sunflower/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.44], gardenSize: 120, hanakotoba: ["あこがれ", "あなただけを見つめる"] },
 ];
 
 // 段階のファイル名（docs/design.md のとおり）
