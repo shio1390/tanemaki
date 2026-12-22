@@ -43,6 +43,15 @@
   - 花を押すと札：**画面の下（下のバーのすぐ上）に張りつける**（2026-12-21 しお。花のそばの吹き出しは、重なったとなりの花をかくし、iPhone の狭い幅では、はしの花で画面からはみ出すため）。中身は花の絵64pt・目標のアイコンと名前・「〇月〇日に植えた」・「とじる」「植えかえる」。押した花には目印として、葉の上・花の下にうっすら山吹色のにじみ。もう一度押すと閉じる。花の名前は出さない。押せる場所は花の真ん中あたり（絵の半分の大きさ。小さい花でも44pt以上）
   - 空のとき：「咲いた花を植えると、ここに並びます。ホームで花が咲いたら、右上の印から植えられます。」
 
+
+## 花言葉（2026-12-21 しお決定）
+- 図鑑の花のページで、花の名前の下に2つ出す（13px・薄い字・「」つき。長いときは「」のまとまりで折り返す）。文言は `js/flowers.js` の `hanakotoba`
+- 花言葉には決まった正解がないので、**公的機関のページに載っているもの**から、続ける日々に合う前向きなものを選ぶ（スイートピーの「別離」のような、さみしい意味は外す）
+- 今の花と出典：
+  - アルストロメリア「持続」「未来への憧れ」：長野県 https://www.pref.nagano.lg.jp/enchiku/sangyo/nogyo/engei-suisan/kaki/flower-4.html ・農林水産省 aff 2017年2月号 https://www.maff.go.jp/j/pr/aff/1702/spe1_02.html
+  - ガーベラ「希望」「常に前進」：農林水産省 近畿農政局「今週の花」 https://www.maff.go.jp/kinki/seisan/engeitokusan/hana/weekly_flower/img/20250916.pdf ・aff 2017年2月号
+  - スイートピー「門出」「優しい思い出」：aff 2017年2月号（「門出」「思い出」）・近畿農政局「今週の花」 https://www.maff.go.jp/kinki/seisan/engeitokusan/hana/weekly_flower/img/20250120.pdf
+  - ひまわり「あこがれ」「あなただけを見つめる」：横浜市 https://www.city.yokohama.lg.jp/kurashi/machizukuri-kankyo/nochi/center/migoro/shokai/himawari.html （原文は「私の目はあなただけを見つめる」）
 ## 水彩の素材の使い方（`assets/ui/`）
 
 | ファイル | 使う場所 | 指定のしかた |

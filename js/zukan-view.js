@@ -70,6 +70,11 @@ export function renderFlowerPage(key) {
     el("div", { class: "zukan-hero" },
       el("img", { src: stageImage(key, 5, false), alt: "", width: 200, height: 200 }),
       el("p", { class: "flower-name", "aria-hidden": "true" }, flower.name),
+      flower.hanakotoba?.length
+        ? el("p", { class: "hanakotoba" },
+            el("span", { class: "visually-hidden" }, "花言葉 "),
+            flower.hanakotoba.map((word) => el("span", { class: "word" }, `「${word}」`)))
+        : null,
     ),
     // 目標タイプごとのまとまりに分ける（2026-12-11 しお決定）。片方が0なら、そのまとまりは出さない
     ...[["daily", "毎日つづける"], ["steps", "挑戦する"]].map(([type, title]) => {
