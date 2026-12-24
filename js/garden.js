@@ -12,8 +12,10 @@ import { stepsDone, STEP_COUNT } from "./steps.js";
 export const GOAL_STATUSES = ["growing", "done"];
 
 export const GARDEN_WIDTH = 360; // 花壇の幅（pt）。画面には % で置くので、端末の幅が変わっても並びは同じ
-export const GARDEN_MIN_HEIGHT = 440; // 花壇の高さの最小（pt）。花がふえて下まで植わったら、下へ広げる
-export const GARDEN_ROOM_BELOW = 140; // いちばん下の花の下に空けておく広さ（次の花を植える場所）
+export const GARDEN_BRICK = GARDEN_WIDTH / 16; // 枠のレンガ1個（22.5pt）。横は16個
+export const GARDEN_STEP = GARDEN_BRICK * 5; // 花壇の高さはレンガ5個ぶんずつ広げる（左右のレンガは5個1組の絵のくり返しなので、半端な高さだとつぶれて正方形に見えない）
+export const GARDEN_MIN_HEIGHT = GARDEN_STEP * 4; // 花壇の高さの最小（450pt）。花がふえて下まで植わったら、下へ広げる
+export const GARDEN_ROOM_BELOW = 140; // いちばん下の花の下に、少なくとも空けておく広さ（次の花を植える場所）
 export const GARDEN_MAX_HEIGHT = 5000; // 場所の y の上限（読み込みの点検用）
 
 /** 咲いた回数（毎日つづける＝合計30日・60日…の数、挑戦する＝5つできたら1） */
@@ -100,7 +102,7 @@ export function placeGarden(items) {
     if (it.spot) positions[i] = { x: round(it.spot.x - it.size / 2), y: round(it.spot.y - it.size / 2), size: it.size };
   });
   const bottom = Math.max(0, ...positions.map((p) => p.y + p.size));
-  const height = Math.max(GARDEN_MIN_HEIGHT, Math.ceil(bottom + GARDEN_ROOM_BELOW));
+  const height = Math.max(GARDEN_MIN_HEIGHT, Math.ceil((bottom + GARDEN_ROOM_BELOW) / GARDEN_STEP) * GARDEN_STEP);
   const order = positions.map((p, i) => i).sort((a, b) => (positions[a].y + positions[a].size) - (positions[b].y + positions[b].size) || a - b);
   return { positions, height, order };
 }
