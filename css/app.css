@@ -59,6 +59,16 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .wc-box-s       { border: 6px solid transparent; border-image: url(../assets/ui/calm_frame.webp) 100 / 16px / 0 stretch; }
 .wc-box-s-light { border: 6px solid transparent; border-image: url(../assets/ui/calm_frame_light.webp) 100 / 16px / 0 stretch; }
 
+/* ---- 起動の画面（index.html の #splash。js/splash.js が消す） ----
+   背景は紙の色で、下の画面や下のバーをすっかり隠す。いちばん手前（z-index）に置く */
+.splash {
+  position: fixed; inset: 0; z-index: 100; background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+}
+.splash.closing { opacity: 0; transition: opacity .3s ease-out; pointer-events: none; }
+.splash-logo { width: 102px; height: auto; display: block; }
+.splash-title { width: 168px; height: auto; fill: var(--green-deep); stroke: none; }
+
 /* ---- 共通の見出し ---- */
 .page-head { padding: 22px 20px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .page-head .date { margin: 0; font-size: 13px; color: var(--sub); }
