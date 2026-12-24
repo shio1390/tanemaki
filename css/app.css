@@ -24,6 +24,7 @@
   --green-deep: #2F4A2A;
   --line: #E8E3D6;
   --today: #E4EBDD;
+  --tab-fill: #C9D8BE;
   --disabled: #8F8A7E;
   /* 書体：同梱の Zen Maru Gothic。読み込めないときだけ端末の書体を使う */
   --font: "Zen Maru Gothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
@@ -198,6 +199,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .tabbar svg { width: 24px; height: 24px; }
 .tabbar svg.garden-icon { stroke-width: 1.6; } /* 花壇はレンガの線が多いので細く */
 .tabbar a[aria-current="page"] { color: var(--green); font-weight: 700; }
+/* 選択中は、アイコンの中もうすい緑でぬる（文字の太さだけでは見分けにくいため）。ぬる形は index.html の tab-fill */
+.tabbar a[aria-current="page"] .tab-fill { fill: var(--tab-fill); }
 .tabbar .disabled { color: var(--disabled); }
 
 /* ---- ✓バッジ（ホームのパネルの右上、押せる範囲は 44pt） ---- */
@@ -320,6 +323,7 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 .grow-show[data-flower="gerbera"]      { --glow: #F4C9BC; }
 .grow-show[data-flower="sweetpea"]     { --glow: #F2D3D9; }
 .grow-show[data-flower="sunflower"]    { --glow: #FBEA9C; }
+.grow-show[data-flower="lisianthus"]   { --glow: #E2D4F0; }
 .grow-show {
   position: fixed; inset: 0; z-index: 50;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
