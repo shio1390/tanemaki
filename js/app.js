@@ -15,6 +15,7 @@ import { stamp } from "./stamp.js";
 import { renderZukan, renderFlowerPage, zukanImages } from "./zukan-view.js";
 import { goalBloom } from "./zukan.js";
 import { canPlant } from "./garden.js";
+import { hideSplash } from "./splash.js";
 import { renderGarden, gardenImages, startPlanting, cancelGardenMode } from "./garden-view.js";
 
 const screen = document.getElementById("screen");
@@ -123,7 +124,7 @@ init().catch((err) => {
   console.error(err);
   screen.replaceChildren(el("p", { class: "coming wc-box" },
     "記録を読み込めませんでした。プライベートブラウズでは保存できないことがあります。通常の画面で開き直してください。"));
-});
+}).then(() => hideSplash(screen)); // 描けたら（読み込めなかったときも）、起動の画面を消す
 
 /** 保存に失敗したときに知らせる */
 function saveFailed(err) {
