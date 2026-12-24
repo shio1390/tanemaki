@@ -1,5 +1,5 @@
 import { test, equal } from "./test-lib.js";
-import { bloomCount, canPlant, gardenFlowers, legacyPlanted, layoutGarden, placeGarden, clampSpot, repeatScale, GARDEN_MIN_HEIGHT, GARDEN_ROOM_BELOW } from "../js/garden.js";
+import { bloomCount, canPlant, gardenFlowers, legacyPlanted, layoutGarden, placeGarden, clampSpot, repeatScale, GARDEN_MIN_HEIGHT, GARDEN_STEP } from "../js/garden.js";
 import { makeSteps, withStepDone } from "../js/steps.js";
 
 // 合計 n 日の✓（11/1 から毎日）
@@ -66,9 +66,12 @@ test("場所：自分で選んだ花は押した場所が絵の真ん中、な�
   equal(positions[0], { x: 150, y: 100, size: 100 });
   equal(positions[1].size, 80);
 });
-test("花壇の高さ：最小440pt。下まで植えたら、いちばん下の花の下に140pt空けて広げる", () => {
+test("花壇の高さ：最小450pt。下まで植えたら、いちばん下の花の下に140pt以上空けて、レンガ5個（150pt）ずつ広げる", () => {
   equal(placeGarden([]).height, GARDEN_MIN_HEIGHT);
-  equal(placeGarden([{ size: 100, spot: { x: 100, y: 400 } }]).height, 450 + GARDEN_ROOM_BELOW);
+  equal(placeGarden([{ size: 100, spot: { x: 100, y: 260 } }]).height, 450, "310+140 はちょうど450");
+  equal(placeGarden([{ size: 100, spot: { x: 100, y: 261 } }]).height, 600);
+  equal(placeGarden([{ size: 100, spot: { x: 100, y: 400 } }]).height, 600);
+  equal(placeGarden([{ size: 100, spot: { x: 100, y: 900 } }]).height % GARDEN_STEP, 0);
 });
 test("重なり順：奥（上）の花から描き、手前（下）の花ほどあと", () => {
   const { order } = placeGarden([{ size: 100, spot: { x: 100, y: 300 } }, { size: 100, spot: { x: 100, y: 100 } }]);

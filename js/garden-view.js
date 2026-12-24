@@ -10,6 +10,9 @@ import { findFlower, gardenImage } from "./flowers.js";
 import { listGoals, findGoal, plantFlower, movePlant } from "./store.js";
 import { gardenFlowers, placeGarden, clampSpot, repeatScale, GARDEN_WIDTH } from "./garden.js";
 
+// 押せる場所の最小（花壇の中の pt）。レンガの枠のぶん、幅390pt の iPhone では花壇が約0.91倍に縮むので、画面で 44pt になるように 49 にする
+const MIN_HIT = 49;
+
 // 今の操作。null＝見るだけ／{ kind: "plant", goalId, end, spot }＝植える場所を選んでいる／{ kind: "move", goalId, n, spot }＝植えかえる場所を選んでいる
 // spot＝うすく出している花の真ん中（pt）。null なら最初の場所に出す
 let mode = null;
@@ -68,7 +71,7 @@ export function renderGarden() {
   const hits = mode ? [] : order.map((i) => {
     const f = flowers[i];
     const p = positions[i];
-    const hit = Math.max(44, p.size * 0.5);
+    const hit = Math.max(MIN_HIT, p.size * 0.5);
     const btn = el("button", {
       type: "button", class: "g-hit", "aria-pressed": String(f === picked), "aria-label": `${f.goal.name}の花（${formatJa(f.plantedOn)}に植えた）`,
       onclick: () => { selected = f === picked ? null : f.key; rerender(); }, // もう一度押すと札を閉じる
@@ -101,7 +104,7 @@ export function renderGarden() {
     !mode && flowers.length === 0
       ? el("p", { class: "garden-note" }, "咲いた花を植えると、ここに並びます。", el("br"), "ホームで花が咲いたら、右上の印から植えられます。")
       : null,
-    el("section", { class: `garden-wrap${picked ? " with-tag" : ""}`, "aria-label": `花壇（植えた花 ${flowers.length}本）` }, el("div", { class: "garden-frame wc-box" }, bed)),
+    el("section", { class: `garden-wrap${picked ? " with-tag" : ""}`, "aria-label": `花壇（植えた花 ${flowers.length}本）` }, el("div", { class: "garden-frame" }, bed)),
     picked ? tagPanel(picked) : null,
   );
 }
@@ -121,7 +124,7 @@ function pickBar(planting, moving) {
  * 花壇のほかの場所を押すと、うすい花がそこへ移る（植えるのは、うすい花を押したときだけ）
  */
 function ghostFlower(bed, flowerKey, size, height, place) {
-  const hit = Math.max(44, size * 0.6); // 押せる範囲：花の真ん中あたり。小さい花でも 44pt 以上
+  const hit = Math.max(MIN_HIT, size * 0.6); // 押せる範囲：花の真ん中あたり。小さい花でも 44pt 以上
   const ghost = el("button", { type: "button", class: "g-ghost", "aria-label": mode.kind === "plant" ? "ここに植える" : "ここに植えかえる" },
     el("span", { class: "g-glow", "aria-hidden": "true" }),
     el("img", { src: gardenImage(flowerKey, "leaf"), alt: "", width: 400, height: 400 }),
