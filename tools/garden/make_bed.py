@@ -5,7 +5,7 @@
   pip install pillow numpy scipy
   python tools/garden/make_bed.py <レンガ枠の元絵.png> <ウッドチップの元絵.png>
 できるもの：
-  assets/ui/brick_frame.webp … 9分割（border-image）で使う枠。上下はレンガ12個、左右は5個ぶん（くり返して長くする）。角もレンガ1個
+  assets/ui/brick_frame.webp … 9分割（border-image）で使う枠。上下はレンガ16個、左右は5個ぶん（くり返して長くする）。角もレンガ1個
   assets/ui/wood_chips.webp  … すき間なく敷きつめられる正方形
 
 なぜ加工するか：
@@ -22,11 +22,18 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 
 OUT = Path(__file__).resolve().parents[2] / "assets" / "ui"
-BRICK = 90     # できあがりのレンガ1個（px）。画面では約27pt なので、iPhone の3倍の細かさでも足りる
+BRICK = 72     # できあがりのレンガ1個（px）。画面では約21pt なので、iPhone の3倍の細かさでも足りる
 HALF = 92      # 元絵のレンガの太さの半分（px）
-COLS = 12      # 上下のレンガの数（js/garden.js の GARDEN_BRICK と合わせる）
+COLS = 16      # 上下のレンガの数（js/garden.js の GARDEN_BRICK と合わせる）
 ROWS = 5       # 左右の1くり返しのレンガの数
 CHIP_OUT = 640 # チップの絵の大きさ（px）
+SATURATION = 0.7 # 彩度（1＝元絵のまま）。花より枠と土が目立たないように落とす（2026-12-24 しお）
+
+
+def calm(rgb):
+    """彩度を落とす（明るさはそのまま）"""
+    gray = (rgb * [0.299, 0.587, 0.114]).sum(-1, keepdims=True)
+    return gray + (rgb - gray) * SATURATION
 
 
 # ---- レンガ ----
@@ -63,7 +70,7 @@ def straight(a, start, end, lo, hi):
 
 def picture(p, w, h):
     p = p.copy()
-    p[..., :3] = p[..., :3] / (np.maximum(p[..., 3:], 1) / 255)
+    p[..., :3] = calm(p[..., :3] / (np.maximum(p[..., 3:], 1) / 255))
     im = Image.fromarray(p.round().clip(0, 255).astype("uint8"), "RGBA")
     return im.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
 
@@ -71,16 +78,16 @@ def picture(p, w, h):
 def brick_frame(path):
     a = cut_paper(path)
     t = a.transpose(1, 0, 2)  # 横の辺は、縦にして同じ計算をする
-    # 上下は9個しかないので、同じ辺から3個ぶんを足して12個にする
-    top = [straight(t, 318, 1745, 0, 455), straight(t, 782, 1253, 0, 455)]
-    bottom = [straight(t, 340, 1772, 2495, t.shape[1]), straight(t, 815, 1294, 2495, t.shape[1])]
+    # 上下は9個しかないので、同じ辺から7個ぶんを足して16個にする
+    top = [straight(t, 318, 1745, 0, 455), straight(t, 318, 1427, 0, 455)]
+    bottom = [straight(t, 340, 1772, 2495, t.shape[1]), straight(t, 340, 1450, 2495, t.shape[1])]
     left = straight(a, 1103, 1888, 0, 480)
     right = straight(a, 1079, 1864, 1600, a.shape[1])
     f = Image.new("RGBA", ((COLS + 2) * BRICK, (ROWS + 2) * BRICK))
     far_x, far_y = (COLS + 1) * BRICK, (ROWS + 1) * BRICK
-    for y, (nine, three) in ((0, top), (far_y, bottom)):
+    for y, (nine, seven) in ((0, top), (far_y, bottom)):
         f.paste(picture(nine.transpose(1, 0, 2), 9 * BRICK, BRICK), (BRICK, y))
-        f.paste(picture(three.transpose(1, 0, 2), 3 * BRICK, BRICK), (10 * BRICK, y))
+        f.paste(picture(seven.transpose(1, 0, 2), 7 * BRICK, BRICK), (10 * BRICK, y))
     f.paste(picture(left, BRICK, ROWS * BRICK), (0, BRICK))
     f.paste(picture(right, BRICK, ROWS * BRICK), (far_x, BRICK))
     for (x0, x1, y0, y1), at in (((140, 318, 268, 452), (0, 0)), ((1735, 1913, 262, 440), (far_x, 0)),
@@ -130,6 +137,7 @@ def wood_chips(path, n=3, size=380, o=70):
     # 濃くする（2026-12-24 しお決定）。明暗の差も少しおさえ、花が見えやすいように
     mean = tile.mean((0, 1))
     tile = (mean + (tile - mean) * 0.62) * 0.60 * np.array([1.06, 0.97, 0.88])
+    tile = calm(tile)
     return Image.fromarray(tile.clip(0, 255).astype("uint8")).resize((CHIP_OUT, CHIP_OUT), Image.LANCZOS)
 
 

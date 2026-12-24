@@ -10,8 +10,8 @@ import { findFlower, gardenImage } from "./flowers.js";
 import { listGoals, findGoal, plantFlower, movePlant } from "./store.js";
 import { gardenFlowers, placeGarden, clampSpot, repeatScale, GARDEN_WIDTH } from "./garden.js";
 
-// 押せる場所の最小（花壇の中の pt）。レンガの枠のぶん、幅390pt の iPhone では花壇が約0.91倍に縮むので、画面で 44pt になるように 49 にする
-const MIN_HIT = 49;
+// 押せる場所の最小（花壇の中の pt）。レンガの枠のぶん、幅390pt の iPhone では花壇が約0.94倍に縮むので、画面で 44pt になるように 47 にする
+const MIN_HIT = 47;
 
 // 今の操作。null＝見るだけ／{ kind: "plant", goalId, end, spot }＝植える場所を選んでいる／{ kind: "move", goalId, n, spot }＝植えかえる場所を選んでいる
 // spot＝うすく出している花の真ん中（pt）。null なら最初の場所に出す

@@ -12,9 +12,9 @@ import { stepsDone, STEP_COUNT } from "./steps.js";
 export const GOAL_STATUSES = ["growing", "done"];
 
 export const GARDEN_WIDTH = 360; // 花壇の幅（pt）。画面には % で置くので、端末の幅が変わっても並びは同じ
-export const GARDEN_BRICK = 30; // 枠のレンガ1個（pt）。横は12個（GARDEN_WIDTH ÷ 30）
+export const GARDEN_BRICK = GARDEN_WIDTH / 16; // 枠のレンガ1個（22.5pt）。横は16個
 export const GARDEN_STEP = GARDEN_BRICK * 5; // 花壇の高さはレンガ5個ぶんずつ広げる（左右のレンガは5個1組の絵のくり返しなので、半端な高さだとつぶれて正方形に見えない）
-export const GARDEN_MIN_HEIGHT = GARDEN_STEP * 3; // 花壇の高さの最小（450pt）。花がふえて下まで植わったら、下へ広げる
+export const GARDEN_MIN_HEIGHT = GARDEN_STEP * 4; // 花壇の高さの最小（450pt）。花がふえて下まで植わったら、下へ広げる
 export const GARDEN_ROOM_BELOW = 140; // いちばん下の花の下に、少なくとも空けておく広さ（次の花を植える場所）
 export const GARDEN_MAX_HEIGHT = 5000; // 場所の y の上限（読み込みの点検用）
 

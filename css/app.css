@@ -490,18 +490,18 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
 /* 花壇：しおが描いたレンガの枠の中に、ウッドチップを敷きつめる（2026-12-24。tools/garden/make_bed.py）。葉を全部下、花を全部上に重ねる。位置と大きさは js が % で入れる */
 .garden-wrap { padding: 4px 4px 24px; }
 .garden-frame {
-  /* 横はレンガ14個（角2＋上下12）なので、1個＝幅の14分の1。端末の幅が変わっても、どの辺のレンガも正方形になる */
-  --brick: 27px; /* cqw を知らない古い Safari（15まで）用 */
+  /* 横はレンガ18個（角2＋上下16）なので、1個＝幅の18分の1。端末の幅が変わっても、どの辺のレンガも正方形になる */
+  --brick: 21px; /* cqw を知らない古い Safari（15まで）用 */
   position: relative; isolation: isolate; max-width: 480px; margin: 0 auto; padding: var(--brick);
 }
 @supports (width: 1cqw) {
   .garden-wrap { container-type: inline-size; }
-  .garden-frame { --brick: calc(min(100cqw, 480px) / 14); }
+  .garden-frame { --brick: calc(min(100cqw, 480px) / 18); }
 }
 /* 下から順に、ウッドチップ → レンガの枠 → 花。レンガの内がわのでこぼこからすき間が見えないように、チップは枠の下へ少しもぐらせる */
 .garden-frame::before, .garden-frame::after { content: ""; position: absolute; z-index: -1; }
 .garden-frame::before { inset: calc(var(--brick) * 0.7); background: #5E4636 url(../assets/ui/wood_chips.webp) 0 0 / 143px; }
-.garden-frame::after { inset: 0; border: var(--brick) solid transparent; border-image: url(../assets/ui/brick_frame.webp) 90 / 1 / 0 stretch round; }
+.garden-frame::after { inset: 0; border: var(--brick) solid transparent; border-image: url(../assets/ui/brick_frame.webp) 72 / 1 / 0 stretch round; }
 .garden { position: relative; width: 100%; overflow: hidden; }
 .garden.picking { cursor: crosshair; }
 .garden img.lifting { opacity: 0.35; } /* 植えかえ中の花 */
