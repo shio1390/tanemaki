@@ -40,10 +40,10 @@ async function addStepsSample(n, flower) {
   }
 }
 
-// 花壇の見本：花壇に植えて「おわりにした」毎日つづけるの目標を4つ（2〜3回咲いて、そのたびに植えた）
+// 花壇の見本：花壇に植えて「おわりにした」毎日つづけるの目標を5つ（2〜3回咲いて、そのたびに植えた）
 async function addGardenSample() {
   const today = todayKey();
-  const kinds = [["alstroemeria", 3], ["gerbera", 3], ["sweetpea", 2], ["sunflower", 2]];
+  const kinds = [["alstroemeria", 3], ["gerbera", 3], ["sweetpea", 2], ["sunflower", 2], ["lisianthus", 2]];
   try {
     await openDb();
     for (const [k, [flower, times]] of kinds.entries()) {
@@ -58,7 +58,7 @@ async function addGardenSample() {
       }
       await put("goals", { id, name: `見本：花壇${k + 1}`, icon: "cup", type: "daily", flower, createdAt: start, status: "done", order: Date.now() + k, planted });
     }
-    msg.textContent = "花壇の見本（10本）を足しました。下のリンクから花壇を開いてください（ホームには出ません）。";
+    msg.textContent = "花壇の見本（12本）を足しました。下のリンクから花壇を開いてください（ホームには出ません）。";
   } catch (err) {
     msg.textContent = `足せませんでした：${err.message}`;
   }

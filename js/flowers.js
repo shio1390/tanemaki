@@ -8,7 +8,7 @@
 //   例：ガーベラ 種 = 58% × 0.60 ÷ 0.78 ÷ 19% ≒ 2.34 倍
 // gardenSize：花壇での絵の大きさ（pt。幅 360pt の花壇のとき。1回目に植えた花の大きさ）。
 //   実際の花の大きさの比率に近づける（2026-12-21 しお：ひまわりは大きく、アルストロメリアは小さめ。ほかの花も実際の大きさの違いに近く）。
-//   決め方：絵の中の「花1輪」が、実際の花の直径（目安：スイートピー3〜4cm・アルストロメリア5cm・ガーベラ10cm・ひまわり20cm）の差に近く見えるように。
+//   決め方：絵の中の「花1輪」が、実際の花の直径（目安：スイートピー3〜4cm・アルストロメリア5cm・トルコギキョウ6〜8cm・ガーベラ10cm・ひまわり20cm）の差に近く見えるように。
 //   ただし差をそのままにすると小さい花が見えなくなるので、差は少しちぢめる（ひまわりの花1輪は、スイートピーの約3.5倍）。
 //   絵ごとに花1輪の占める割合がちがう（スイートピーは小さな花がいくつも、ひまわりは大きな1輪）ので、絵の大きさの比と花の大きさの比は同じではない。
 //   アルストロメリアとスイートピーは、しおが花壇用に描き直した絵（tools/garden/sources/）を使う。絵の中の花の大きさがちがうので、
@@ -20,6 +20,7 @@ export const FLOWERS = [
   { key: "gerbera", label: "2つ目の種", name: "ガーベラ", seedPick: "assets/flowers/gerbera/seed_pick.webp", ready: true, zukanZoom: [2.34, 1.44], gardenSize: 110, hanakotoba: ["希望", "常に前進"] },
   { key: "sweetpea", label: "3つ目の種", name: "スイートピー", seedPick: "assets/flowers/sweetpea/seed_pick.webp", ready: true, zukanZoom: [1.9, 1.45], gardenSize: 83, hanakotoba: ["門出", "優しい思い出"] },
   { key: "sunflower", label: "4つ目の種", name: "ひまわり", seedPick: "assets/flowers/sunflower/seed_pick.webp", ready: true, zukanZoom: [2.3, 1.44], gardenSize: 120, hanakotoba: ["あこがれ", "あなただけを見つめる"] },
+  { key: "lisianthus", label: "5つ目の種", name: "トルコギキョウ", seedPick: "assets/flowers/lisianthus/seed_pick.webp", ready: true, zukanZoom: [1.7, 1.2], gardenSize: 90, hanakotoba: ["優美", "すがすがしい美しさ"] },
 ];
 
 // 段階のファイル名（docs/design.md のとおり）

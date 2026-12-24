@@ -14,9 +14,9 @@
 // 開発中の PC（localhost）だけは今までどおり「まずネット → だめなら写し」。直したファイルがすぐ反映されるように。
 
 // どのファイルを変えたときも、この名前を変える（新しい版を取りに行き、古い写しを片づける合図になる）
-const CACHE = "tanemaki-v0.11-tab-fill";
+const CACHE = "tanemaki-v0.12-lisianthus";
 
-const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower"];
+const FLOWERS = ["alstroemeria", "gerbera", "sweetpea", "sunflower", "lisianthus"];
 const STAGES = ["1_seed", "2_sprout", "3_leaf", "4_bud", "5_swollen_bud", "6_flower"];
 const UI = ["brick_frame", "calm_frame", "calm_frame_dark", "calm_frame_light", "logo", "row_frame", "soft_rect", "tile_frame", "tile_frame_light", "wash_circle", "wash_pill", "wash_ring", "wood_chips"];
 
