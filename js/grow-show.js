@@ -70,9 +70,9 @@ export function prepareGrowth(goalId, flowerKey, from, to, count) {
  * @param {boolean} unchecking ✓を外すときは true（育たないので演出は出さない）
  */
 export function prepareCheckGrowth(goal, before, unchecking) {
-  const to = unchecking ? null : grewTo(before, before + 1);
+  const to = unchecking ? null : grewTo(before, before + 1, goal);
   if (to === null) return null;
-  return prepareGrowth(goal.id, goal.flower, growth(before).stage, to, { after: before + 1, prefix: "合計 ", suffix: " 日" });
+  return prepareGrowth(goal.id, goal.flower, growth(before, goal).stage, to, { after: before + 1, prefix: "合計 ", suffix: " 日" });
 }
 
 /** 描き直しの待ちをやめて、待っていた描き直しをする */

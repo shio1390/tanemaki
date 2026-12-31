@@ -7,6 +7,7 @@ import { FLOWERS } from "./flowers.js";
 import { getAll, put, remove, replaceAll, removeGoalWithRecords, requestPersist } from "./db.js";
 import { GOAL_TYPES, validateStepNames, makeSteps, renameSteps, withStepDone } from "./steps.js";
 import { canPlant, legacyPlanted } from "./garden.js";
+import { randomFromFor } from "./growth.js";
 
 export const NAME_MAX = 30; // 目標の名前の最大の文字数
 export const LATE_DAYS = 2; // 押し忘れは2日前まで記録できる
@@ -22,6 +23,7 @@ export async function init() {
   goals = g.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   records = r;
   await addPlantedToOldGoals();
+  await addRandomFromToOldGoals();
   requestPersist();
   notify();
 }
@@ -44,6 +46,19 @@ async function addPlantedToOldGoals() {
   for (const goal of goals) {
     if (Array.isArray(goal.planted) && goal.status !== "collected") continue;
     const updated = { ...goal, planted: Array.isArray(goal.planted) ? goal.planted : legacyPlanted(goal, records), status: goal.status === "done" ? "done" : "growing" };
+    await put("goals", updated);
+    goals = goals.map((g) => (g.id === goal.id ? updated : g));
+  }
+}
+
+/**
+ * 芽・葉・つぼみの日数が周ごとに変わる決まり（2026-12-31）より前に作った目標に、使いはじめる周（randomFrom）を足して保存する。
+ * 今の周は前の決まりのまま、次の周から（途中で変えると、絵が前の段階に戻ったり、図鑑の日付が変わったりするため）
+ */
+async function addRandomFromToOldGoals() {
+  for (const goal of goals) {
+    if (goal.type === "steps" || goal.randomFrom) continue;
+    const updated = { ...goal, randomFrom: randomFromFor(records.filter((r) => r.goalId === goal.id && r.done).length) };
     await put("goals", updated);
     goals = goals.map((g) => (g.id === goal.id ? updated : g));
   }
@@ -104,6 +119,7 @@ export async function addGoal({ name, icon, flower, type = "daily", steps }) {
     planted: [], // 花壇に植えた花（1回植えるごとに1つ。{ on: 植えた日, x, y: 場所 }）
   };
   if (type === "steps") goal.steps = makeSteps(steps); // 挑戦する：ステップ5つ（できた日はまだ null）
+  else goal.randomFrom = 1; // 毎日つづける：1周目から、芽・葉・つぼみの日数が周ごとに変わる（js/growth.js）
   await put("goals", goal);
   goals.push(goal);
   notify();

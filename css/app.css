@@ -290,7 +290,6 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 }
 .cal-picture .days { margin: 0; font-size: 14px; }
 .cal-picture .days strong { font-size: 22px; }
-.cal-picture .next { color: var(--sub); font-size: 12px; }
 .cal-picture .cycle-days { margin: -4px 0 0; font-size: 13px; color: var(--sub); }
 /* 挑戦する目標の「次：〇〇」。長い名前は文の切れ目で折り返す */
 .cal-picture .step-next { line-height: 1.5; }

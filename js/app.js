@@ -168,9 +168,9 @@ function goalTile(goal, today) {
   // 段階は保存せず、✓の合計日数から毎回計算する
   const done = isDone(goal.id, today);
   const total = totalDays(goal.id);
-  const { stage } = growth(total);
+  const { stage } = growth(total, goal);
   // 今日✓すると次の段階へ育つ日は、✓の輪の色を少し変える（design.md「育つ日の✓」）
-  const growsToday = !done && growsOnNextCheck(total);
+  const growsToday = !done && growsOnNextCheck(total, goal);
   // ✓前は今の段階の水彩シルエット、✓後は本来のイラスト（design.md「✓前のシルエット」）
   const art = tileArt(goal, stage, !done, `${STAGES[stage].name}${done ? "" : "（今日はまだ）"}`);
   const badge = el("button", {
@@ -244,7 +244,7 @@ function weekRow(goal, today) {
     // その日に✓していれば、その日の段階のスタンプ（js/stamp.js）
     let mark = el("span", { class: "dot-off" });
     if (isDone(goal.id, key)) {
-      const stage = growth(totalDays(goal.id, key)).stage;
+      const stage = growth(totalDays(goal.id, key), goal).stage;
       mark = el("span", { role: "img", "aria-label": STAGES[stage].name }, stamp(goal.flower, stage));
     }
     days.push(el("div", { class: "day" },

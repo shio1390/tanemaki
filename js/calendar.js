@@ -39,7 +39,7 @@ export function calendarImages(goals) {
     if (goal.type === "steps") {
       srcs.add(stageImage(goal.flower, stepsDone(goal.steps), false));
     } else {
-      const stage = growth(totalDays(goal.id)).stage;
+      const stage = growth(totalDays(goal.id), goal).stage;
       srcs.add(stageImage(goal.flower, stage, true));
       srcs.add(stageImage(goal.flower, stage, false));
     }
@@ -93,9 +93,8 @@ export function renderCalendar(onSaveFailed) {
   // ---- 今の絵と日数（挑戦する目標は、今の絵とステップの数） ----
   const isSteps = goal.type === "steps";
   const total = totalDays(goal.id);
-  const g = growth(total);
+  const g = growth(total, goal);
   const doneToday = isDone(goal.id, today);
-  const next = g.daysToNext === null ? "" : `${STAGES[g.stage + 1].name}まで あと${g.daysToNext}日`;
   const stepStage = isSteps ? stepsDone(goal.steps) : 0;
   const nextName = isSteps ? nextStep(goal.steps)?.name : null;
   const picture = isSteps
@@ -114,7 +113,8 @@ export function renderCalendar(onSaveFailed) {
       ),
       // 合計の日数と、今の周の中の日数を並べる（例：合計31日・2周目の1日目）
       el("p", { class: "days" }, "合計 ", el("strong", {}, String(total)), " 日"),
-      el("p", { class: "cycle-days" }, total === 0 ? `${STAGES[g.stage].name}　` : `${g.cycle}周目の${g.day}日目 · ${STAGES[g.stage].name}　`, el("span", { class: "next" }, next)),
+      // 次の段階まであと何日かは出さない（いつ育つかを楽しみにするため。2026-12-31 しお）
+      el("p", { class: "cycle-days" }, total === 0 ? STAGES[g.stage].name : `${g.cycle}周目の${g.day}日目 · ${STAGES[g.stage].name}`),
     );
 
   // 横にスワイプして目標を切り替える（指を40px以上、横に動かしたとき）
@@ -130,7 +130,7 @@ export function renderCalendar(onSaveFailed) {
   // ---- 月のマス ----
   const weeks = monthWeeks(month.y, month.m);
   // 押せるマスはどれも「押すと合計が1日ふえる」ので、育つ日かどうかはどのマスでも同じ。先に1回だけ計算しておく
-  const grows = !isSteps && growsOnNextCheck(total);
+  const grows = !isSteps && growsOnNextCheck(total, goal);
   const grid = el("div", { class: "cal-grid wc-box" },
     el("div", { class: "week head" }, WEEK.map((w) => el("span", {}, w))),
     weeks.map((week) => el("div", { class: "week" }, week.map((key) => dayCell(goal, key, today, grows, onSaveFailed)))),
@@ -172,7 +172,7 @@ function dayCell(goal, key, today, grows, onSaveFailed) {
   let mark = null;
   let label = "";
   if (done) {
-    const stage = growth(totalDays(goal.id, key)).stage;
+    const stage = growth(totalDays(goal.id, key), goal).stage;
     label = STAGES[stage].name;
     mark = stampOf(goal.flower, stage);
   } else if (editable) {

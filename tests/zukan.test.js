@@ -1,6 +1,7 @@
 import { test, equal } from "./test-lib.js";
 import { goalBloom, buildZukan } from "../js/zukan.js";
 import { makeSteps, withStepDone } from "../js/steps.js";
+import { stageStarts } from "../js/growth.js";
 import { addDays } from "../js/date.js";
 
 // start から n 日続けて✓した記録を作る（skip に入れた日は飛ばす）
@@ -72,4 +73,11 @@ test("図鑑：毎日つづけると挑戦するの同じ花は、1つの花に�
   const z = buildZukan(goals, days("a", "2026-10-01", 30));
   equal(z.length, 1);
   equal(z[0].goals.map((x) => x.goal.id), ["h", "a"]); // 咲いた日が古い順（10/20 → 10/30）
+});
+
+test("図鑑：日数が変わる目標の6段階の日付は、その目標の日数に合う（花は30回目）", () => {
+  const goal = { ...g("a", "gerbera"), randomFrom: 1 };
+  const b = goalBloom(goal, days("a", "2026-10-01", 30));
+  equal(b.stageDates.slice(1), stageStarts(goal, 1).slice(1).map((n) => addDays("2026-10-01", n - 1)));
+  equal(b.stageDates[5], "2026-10-30");
 });

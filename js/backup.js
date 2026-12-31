@@ -2,6 +2,7 @@
 // 読み込むファイルは、自分で書き出したものでも中身を必ず確かめる。
 // なぜ：ファイルは書き換えられることがあり、形の違うデータを入れると、アプリが動かなくなったり記録が壊れたりするため。
 // 確かめ方：「知っている項目だけを、決まった型で」取り出して新しく作り直す。知らない項目は捨てる。
+import { randomFromFor } from "./growth.js";
 import { toKey, fromKey, todayKey } from "./date.js";
 import { ICONS } from "./icons.js";
 import { FLOWERS } from "./flowers.js";
@@ -9,12 +10,15 @@ import { GOAL_TYPES, STEP_COUNT, STEP_NAME_MAX } from "./steps.js";
 import { GOAL_STATUSES, GARDEN_WIDTH, GARDEN_MAX_HEIGHT, legacyPlanted } from "./garden.js";
 
 export const APP_ID = "tanemaki";
-export const DATA_VERSION = 3; // データの形を変えたら上げる。
+export const DATA_VERSION = 4; // データの形を変えたら上げる。
 // 版の歴史：1＝毎日つづけるだけ／2＝「挑戦する」目標（type "steps" と steps）を足した（2026-12-11）／
-//          3＝花壇（植えた花 planted＝{ on: 植えた日, x, y: 場所 } と、状態 "done"＝植えておわりにした）を足した（2026-12-21）
-// 読める版：1・2・3。1 のファイルは「全部が毎日つづける」として読む（1 の目標に steps はないので、そのままでよい）。
-// 1・2 のファイルには植えた日がないので、アプリを新しくしたときと同じ決まりで足す（js/garden.js の legacyPlanted）
-export const READABLE_VERSIONS = [1, 2, 3];
+//          3＝花壇（植えた花 planted＝{ on: 植えた日, x, y: 場所 } と、状態 "done"＝植えておわりにした）を足した（2026-12-21）／
+//          4＝芽・葉・つぼみの日数が周ごとに変わる決まりを使いはじめる周 randomFrom（毎日つづけるだけ）を足した（2026-12-31）
+// 読める版：1・2・3・4。1 のファイルは「全部が毎日つづける」として読む（1 の目標に steps はないので、そのままでよい）。
+// 1・2 のファイルには植えた日がないので、アプリを新しくしたときと同じ決まりで足す（js/garden.js の legacyPlanted）。
+// 3 までのファイルには randomFrom がないので、今の周は前の決まりのまま、次の周から変わるようにする（js/growth.js の randomFromFor）
+export const READABLE_VERSIONS = [1, 2, 3, 4];
+const RANDOM_FROM_MAX = 10000; // randomFrom の上限（おかしなファイルを止めるため）
 const PLANTED_MAX = 1000; // 1つの目標で植えられる数の上限（30日ごとに1回なら80年分。おかしなファイルを止めるため）
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB より大きいファイルは読まない（文字だけなら十分すぎる大きさ）
 const NAME_MAX = 30;
@@ -73,6 +77,8 @@ export function parseImport(text, today = todayKey()) {
   }
   // 1・2 の版には植えた日がない：アプリを新しくしたときと同じ決まりで足す
   for (const g of goals) if (g.planted === null) g.planted = legacyPlanted(g, records);
+  // 3 までの版には randomFrom がない：アプリを新しくしたときと同じ決まりで足す
+  for (const g of goals) if (g.randomFrom === null) g.randomFrom = randomFromFor(records.filter((r) => r.goalId === g.id).length);
   const exportedAt = isDateKey(data.exportedAt) && data.exportedAt <= today ? data.exportedAt : null;
   return { goals, records, version: data.version, exportedAt };
 }
@@ -104,6 +110,10 @@ function cleanGoal(g, n, version, today) {
   if (!statuses.includes(goal.status)) throw new Error(`${where}の状態が正しくありません`);
   if (goal.status === "collected") goal.status = "growing";
   if (goal.type === "steps") goal.steps = cleanSteps(g.steps, where, goal.createdAt, today);
+  if (goal.type === "daily") {
+    goal.randomFrom = version >= 4 ? g.randomFrom : null; // null は記録を読んだあとに足す
+    if (version >= 4 && !(Number.isInteger(g.randomFrom) && g.randomFrom >= 1 && g.randomFrom <= RANDOM_FROM_MAX)) throw new Error(`${where}の育ち方が正しくありません`);
+  }
   goal.planted = version >= 3 ? cleanPlanted(g.planted, where, goal, today) : null; // null は記録を読んだあとに足す
   return goal;
 }
