@@ -1,5 +1,6 @@
 import { test, equal, throws } from "./test-lib.js";
 import { buildExport, parseImport, exportFileName, isDateKey, summarize } from "../js/backup.js";
+import { FLOWERS } from "../js/flowers.js";
 import { makeSteps, withStepDone } from "../js/steps.js";
 
 const goal = { id: "g1", name: "爪をかまない", icon: "hand", type: "daily", flower: "alstroemeria", createdAt: "2026-12-01", order: 1, status: "growing", planted: [] };
@@ -140,4 +141,25 @@ test("版2 のファイル：次の周へ進んだ花は咲いた日に植えた
   const T = "2026-12-21";
   const v2 = (n) => parseImport(text({ ...valid(), version: 2, goals: [{ ...oldGoal, planted: [{ on: "2026-11-02" }] }], records: days(n) }), T).goals[0].planted.map((p) => p.on);
   equal(v2(29), []); equal(v2(30), []); equal(v2(31), ["2026-11-30"]); equal(v2(51), ["2026-11-30"]);
+});
+
+// ---- 読み込みを今のアプリに合わせる（2026-12-29） ----
+test("おわった目標と花壇の花も数える", () => {
+  const ended = { ...oldGoal, id: "g9", status: "done", planted: [{ on: "2026-11-30", x: 1, y: 1 }, { on: "2026-12-01", x: 2, y: 2 }] };
+  const s = summarize({ goals: [goal, ended], records: [] });
+  equal([s.goals, s.ended, s.planted], [2, 1, 2]);
+});
+test("書き出した日と版を返す。書き出した日がおかしい・未来なら null（読み込みは止めない）", () => {
+  const read = (exportedAt) => parseImport(text({ ...valid(), exportedAt }), TODAY).exportedAt;
+  equal(parseImport(text(valid()), TODAY).version, 3);
+  equal(read("2026-12-11"), "2026-12-11"); equal(read("2026-12-12"), null); equal(read("きのう"), null); equal(read(undefined), null);
+});
+test("5種類の花×2つのタイプ×育成中とおわった目標が、書き出して読み込むと全部同じに戻る", () => {
+  const goals = FLOWERS.flatMap((f, i) => ["growing", "done"].flatMap((status) => [
+    { ...oldGoal, id: `d-${f.key}-${status}`, flower: f.key, order: i, status, planted: status === "done" ? [{ on: "2026-11-30", x: 100, y: 50.5 }] : [] },
+    { ...stepGoal, id: `s-${f.key}-${status}`, flower: f.key, order: i, status, planted: status === "done" ? [{ on: "2026-12-05", x: 0, y: 5000 }] : [] },
+  ]));
+  const records = goals.filter((g) => g.type === "daily").flatMap((g) => days(30).map((r) => ({ ...r, id: `${g.id}:${r.date}`, goalId: g.id })));
+  const back = parseImport(text(buildExport(goals, records, new Date(2026, 11, 11))), TODAY);
+  equal(back.goals, goals); equal(back.records, records);
 });

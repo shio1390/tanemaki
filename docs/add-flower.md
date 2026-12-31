@@ -22,7 +22,7 @@
 ## 3. シルエット・スタンプ・種選びの絵を作る
 1. シルエット（✓前の絵）：リポジトリの一番上で `python tools/watercolor/make_silhouettes.py sunflower` → `assets/flowers/sunflower/silhouette/`
 2. スタンプ：`tools/stamps/make_stamps.py` の `FLOWERS` に key を足し、`STAMP_COLORS` に**その花の色**（暗い色・明るい色の2つ）を1行足して `python tools/stamps/make_stamps.py` → `assets/flowers/sunflower/stamp/`。種・芽が丸い形で大きく見えるときは `SCALE_BY_FLOWER` で小さくする
-3. 種選びの絵 `assets/flowers/sunflower/seed_pick.webp`：300×300 の透過 WebP。**種の絵を三粒**、少し向きを変えて真ん中に置く（ほかの花と同じ並べ方にして、選択肢の見た目の重さをそろえる）
+3. 種選びの絵 `assets/flowers/sunflower/seed_pick.webp`：300×300 の透過 WebP。**種の絵を三粒**、少し向きを変えて真ん中に置く（ほかの花と同じ並べ方にして、選択肢の見た目の重さをそろえる）。例外：点のように小さい種は、大きくせず元の絵の粒のまま並べる（トルコギキョウは7粒。大きくするとスイートピーの種と見分けがつかなかった）
 4. 花壇の絵（葉と花の2枚）：`python tools/garden/split_layers.py sunflower` → `assets/flowers/sunflower/garden/`（leaf.webp・flower.webp）。色で自動に分けるので、うまく分かれないところは、しおが手で直した絵に差し替えてよい（プログラムを回し直すと上書きされる）。葉が少ない花は、しおが花壇用に描き直した絵を `tools/garden/sources/<花>.webp`（600×600 透過）に置くと、そちらから作る
 5. 種選び画面にほかの種と並べた画像と、✓前／✓後・スタンプの比較画像をしおに見せる。**何の花か分からないこと**も確かめる（花の名前は図鑑まで秘密）
 

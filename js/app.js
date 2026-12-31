@@ -316,14 +316,28 @@ async function plantSteps(goal) {
   startPlanting(goal.id, true);
 }
 
+const CHOSEN_MS = 200; // 選んだ枠を濃くして見せる時間
+
 /** 毎日つづける目標：植えたあと、つづける（次の周へ）か、おわりにするかを選ぶ */
 function openPlantSheet(goal) {
   const total = totalDays(goal.id);
   // 選んだら花壇が開き、うすく出た花を動かして、もう一度押して植える（js/garden-view.js）
-  const choice = (title, sub, end) => el("button", { type: "button", class: "plant-choice wc-box-s-light", onclick: () => { dialog.close(); startPlanting(goal.id, end); } },
-    el("span", { class: "plant-title" }, title), el("span", { class: "plant-sub" }, sub));
-  // tabindex＝開いたとき、最初の選択肢ではなく画面そのものに注目を置く（最初の選択肢が選ばれて見えないように）
-  const dialog = el("dialog", { class: "step-sheet wc-box", tabindex: "-1", "aria-label": `${goal.name}の花を花壇に植える` },
+  // 押した選択肢は、種まきの画面と同じく水彩の枠を濃くして見せてから閉じる（すぐ閉じると、選んだことが見えないため）
+  let chosen = false;
+  const choice = (title, sub, end) => el("button", {
+    type: "button", class: "plant-choice wc-box-s-light", "aria-pressed": "false",
+    onclick: (event) => {
+      if (chosen) return; // 二度押しを防ぐ
+      chosen = true;
+      event.currentTarget.setAttribute("aria-pressed", "true");
+      setTimeout(() => {
+        if (!dialog.open) return; // 待っているあいだに「やめる」で閉じた
+        dialog.close();
+        startPlanting(goal.id, end);
+      }, CHOSEN_MS);
+    },
+  }, el("span", { class: "plant-title" }, title), el("span", { class: "plant-sub" }, sub));
+  const dialog = el("dialog", { class: "step-sheet wc-box", "aria-label": `${goal.name}の花を花壇に植える` },
     el("p", { class: "sheet-goal" }, goalIcon(goal.icon), el("span", {}, goal.name)),
     el("h2", {}, "花壇に植えます"),
     choice("植えて、つづける", `ホームに残り、次の周の種から育てます（${total + 1}日目から）`, false),
@@ -331,9 +345,7 @@ function openPlantSheet(goal) {
     el("button", { type: "button", class: "data-btn plain wc-box-s", onclick: () => dialog.close() }, "やめる"),
   );
   dialog.addEventListener("close", () => dialog.remove());
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  dialog.focus();
+  openDialog(dialog);
 }
 
 function stepsRow(goal) {
@@ -382,8 +394,7 @@ function openStepSheet(goal) {
     } catch (err) { growing.cancel(); saveFailed(err); show(); }
   }
   dialog.addEventListener("close", () => dialog.remove());
-  document.body.appendChild(dialog);
-  dialog.showModal();
+  openDialog(dialog);
 }
 
 // ---- ホーム：書き出しのお知らせ ----
@@ -545,6 +556,8 @@ function mark(buttons, key) {
 }
 
 // ---- 設定 ----
+let endedOpen = false; // 「おわった目標」を開いているか。目標のページから戻っても同じままにする（アプリを開き直すと閉じる）
+
 function renderSettings() {
   const goals = activeGoals();
   const ended = listGoals().filter((g) => g.status === "done");
@@ -563,22 +576,32 @@ function renderSettings() {
       ),
       // 花壇に植えて「おわりにした」目標（1つもなければ出さない）
       ended.length > 0 ? el("section", { "aria-labelledby": "s-ended" },
-        el("h2", { id: "s-ended" }, "おわった目標"),
-        el("div", { class: "goal-list wc-box" }, ended.map(goalLink)),
-        el("p", { class: "hint list-hint" }, "花壇に植えて、おわりにした目標です。押すと、ホームに戻したり、消したりできます。"),
+        // ふえても設定が長くならないよう、ふだんは閉じておき、押すと開く（2026-12-29 しお）
+        el("details", { class: "goal-list wc-box", open: endedOpen, ontoggle: (event) => { endedOpen = event.currentTarget.open; } },
+          el("summary", { class: "item" }, el("h2", { id: "s-ended" }, "おわった目標"), el("span", { class: "count" }, `${ended.length}個`), icon(UI_ICONS.down)),
+          ended.map(goalLink),
+          el("p", { class: "hint" }, "花壇に植えて、おわりにした目標です。押すと、ホームに戻したり、消したりできます。"),
+        ),
       ) : null,
       dataSection(),
       el("section", { "aria-labelledby": "s-app" },
         el("h2", { id: "s-app" }, "このアプリについて"),
         el("div", { class: "box-body wc-box" },
           el("p", { class: "strong" }, "たねまき手帳 v0.1"),
-          el("p", {}, "ホーム画面に追加して使ってください。Safari で開くだけだと、しばらく使わないうちに記録が消えることがあります。"),
-          el("p", {}, "記録はこの端末の中だけに保存し、外には送りません。"),
+          el("ul", { class: "notes" }, APP_NOTES.map((note) => el("li", {}, note))),
         ),
       ),
     ),
   );
 }
+
+// 「このアプリについて」の注意事項（2026-12-29 しお。データの欄の長い説明文は消して、ここにまとめた）
+const APP_NOTES = [
+  "記録保持のため、ホーム画面に追加して使うことを推奨します。",
+  "記録は端末内に保存され、オフラインでも使用できます。",
+  "ファイルを書き出して、バックアップをとることができます。バックアップファイルを読み込むと、現在のデータが置き換わります。",
+  "ファイルは暗号化されていません。共有先には十分注意してください。",
+];
 
 // ---- 目標ごとの設定（名前・アイコンを変える、目標を消す） ----
 function renderGoalSettings(id) {
@@ -702,16 +725,31 @@ function dataSection() {
       const data = parseImport(await file.text()); // 中身を確かめる（形が違えばここで止まる）
       // ✓は「日数」ではなく件数で数える（同じ日に2つの目標に✓すると2件）。最後に記録した日も並べ、古いファイルに気づけるようにする
       const describe = (d) => {
-        const { goals, checks, steps, latest } = summarize(d);
-        return `目標${goals}個・✓${checks}件${steps > 0 ? `・できたステップ${steps}つ` : ""}・最後の記録 ${latest ? formatJa(latest) : "なし"}`;
+        const { goals, ended, checks, steps, planted, latest } = summarize(d);
+        return [
+          `目標${goals}個${ended > 0 ? `（うち、おわった目標${ended}個）` : ""}`,
+          `✓${checks}件`,
+          steps > 0 ? `できたステップ${steps}つ` : null,
+          planted > 0 ? `花壇の花${planted}本` : null,
+          `最後の記録 ${latest ? formatJa(latest) : "なし"}`,
+        ].filter(Boolean).join("・");
       };
+      // 花壇ができる前（版1・2）のファイルは、前の周に咲いた花を花壇に植えた形にして読む。花壇の花がふえるので、先に伝える
+      const oldFile = data.version < 3 && summarize(data).planted > 0
+        ? "\n花壇ができる前のファイルなので、前の周までに咲いた花は、花壇に植えた形で入ります。" : "";
       const ok = await confirmDialog(
         "読み込んで上書きしますか？",
-        `ファイルの中身：${describe(data)}\n今のデータ：${describe(snapshot())}\n今のデータは置きかわり、元に戻せません。残しておきたいときは、先に「書き出す」で保存してください。`,
+        `ファイルの中身${data.exportedAt ? `（${formatJa(data.exportedAt)}に書き出し）` : ""}：${describe(data)}\n今のデータ：${describe(snapshot())}${oldFile}\n今のデータは置きかわり、元に戻せません。残しておきたいときは、先に「書き出す」で保存してください。`,
         "上書きする",
       );
       if (!ok) { status.textContent = "読み込みをやめました"; return; }
       await replaceData(data);
+      // 「最後に書き出した日」も、読み込んだファイルの日に合わせる。
+      // なぜ：前のデータの日付のままだと、ホームの「書き出しのお知らせ」が、出なくてよいときに出たり、必要なときに出なかったりするため
+      if (data.exportedAt) localStorage.setItem(LAST_EXPORT_KEY, data.exportedAt);
+      else localStorage.removeItem(LAST_EXPORT_KEY);
+      localStorage.removeItem(SNOOZE_KEY);
+      show();
       alertBar("読み込みました");
     } catch (err) {
       console.error(err);
@@ -727,7 +765,6 @@ function dataSection() {
       fileInput,
       status,
       el("p", {}, `最後に書き出した日：${last ? formatJa(last) : "まだありません"}`),
-      el("p", {}, "記録は iPhone だけで行います。PC・iPad には書き出したファイルを置いてバックアップにします。読み込むと、今のデータは置きかわります。書き出したファイルには、目標の名前と記録がそのまま（暗号化せずに）入っています。クラウドやメールに置くときは共有を「自分のみ」にし、人に送らないでください。"),
     ),
   );
 }
@@ -775,10 +812,24 @@ function confirmDialog(title, body, okLabel) {
       ),
     );
     dialog.addEventListener("close", () => { resolve(dialog.returnValue === "yes"); dialog.remove(); });
-    document.body.appendChild(dialog);
-    dialog.showModal();
+    openDialog(dialog);
   });
 }
+
+/**
+ * 小さな画面（<dialog>）を開く。注目（フォーカス）は、最初のボタンではなく画面そのものに置く。
+ * なぜ：<dialog> は開くと最初のボタンに注目が移り、まだ押していないのに選ばれて見えるため
+ */
+function openDialog(dialog) {
+  dialog.tabIndex = -1;
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  dialog.focus();
+}
+
+// iPhone の Safari は、指でふれたことを受け取る先がないと、押しているあいだの見た目（css の :active）を出さないことがある。
+// 何もしない受け取り先を1つ置いて、押したときに枠が濃くなるようにする
+document.addEventListener("touchstart", () => {}, { passive: true });
 
 // ---- オフライン用の仕組み（Service Worker）を登録する ----
 // http://localhost か https のときだけ動く。ファイルをダブルクリックで開いたとき（file://）は動かない

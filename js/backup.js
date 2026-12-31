@@ -40,7 +40,8 @@ export function exportFileName(now = new Date()) {
 /**
  * 読み込んだ文字を確かめて、使える形にして返す。
  * 問題があれば、画面に出せる日本語の Error を投げる。
- * @returns {{ goals: object[], records: object[] }}
+ * @returns {{ goals: object[], records: object[], version: number, exportedAt: string|null }}
+ *   version＝ファイルの版、exportedAt＝書き出した日（日付でない・未来なら null。記録そのものではないので、おかしくても読み込みは止めない）
  */
 export function parseImport(text, today = todayKey()) {
   if (typeof text !== "string") throw new Error("ファイルを読めませんでした");
@@ -72,7 +73,8 @@ export function parseImport(text, today = todayKey()) {
   }
   // 1・2 の版には植えた日がない：アプリを新しくしたときと同じ決まりで足す
   for (const g of goals) if (g.planted === null) g.planted = legacyPlanted(g, records);
-  return { goals, records };
+  const exportedAt = isDateKey(data.exportedAt) && data.exportedAt <= today ? data.exportedAt : null;
+  return { goals, records, version: data.version, exportedAt };
 }
 
 function cleanGoal(g, n, version, today) {
@@ -174,12 +176,15 @@ function isPlainObject(v) {
 
 /**
  * 読み込みの確認で見せる中身の数え方。
- * checks＝✓の件数（日数ではない。同じ日に2つの目標に✓すると2件）、steps＝挑戦する目標のできたステップの数、latest＝最後に記録した日
+ * checks＝✓の件数（日数ではない。同じ日に2つの目標に✓すると2件）、steps＝挑戦する目標のできたステップの数、
+ * ended＝おわった目標の数（goals の中に入っている）、planted＝花壇に植えた花の数、latest＝最後に記録した日
  * @param {{goals: object[], records: object[]}} data
  */
 export function summarize(data) {
   const checks = data.records.filter((r) => r.done).length;
   const stepDays = data.goals.flatMap((g) => (g.steps ?? []).map((s) => s.doneOn).filter((d) => d !== null));
   const dates = data.records.filter((r) => r.done).map((r) => r.date).concat(stepDays).sort();
-  return { goals: data.goals.length, checks, steps: stepDays.length, latest: dates.length ? dates[dates.length - 1] : null };
+  const ended = data.goals.filter((g) => g.status === "done").length;
+  const planted = data.goals.reduce((n, g) => n + (g.planted ?? []).length, 0);
+  return { goals: data.goals.length, ended, checks, steps: stepDays.length, planted, latest: dates.length ? dates[dates.length - 1] : null };
 }
