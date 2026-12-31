@@ -1,7 +1,7 @@
 // 図鑑の計算（2026-12-11 しお決定。くわしくは docs/requirements.md「図鑑」）。
 // 図鑑のためのデータは保存しない。✓の記録から毎回ここで計算する（絵の段階と同じ考え方。保存すると記録と食い違うことがあるため）。
 // そのため、書き出しファイルの形も変わらない。目標を消すと、図鑑からもその目標が消える。
-import { CYCLE_DAYS, STAGE_STARTS } from "./growth.js";
+import { CYCLE_DAYS, stageStarts } from "./growth.js";
 import { STEP_COUNT, doneInOrder } from "./steps.js";
 
 /**
@@ -21,9 +21,9 @@ export function goalBloom(goal, records) {
   if (dates.length < CYCLE_DAYS) return null;
   const blooms = [];
   for (let n = CYCLE_DAYS; n <= dates.length; n += CYCLE_DAYS) blooms.push(dates[n - 1]);
-  // 段階 k（1〜5）になったのは、STAGE_STARTS[k] 回目の✓の日（3回目＝芽、7回目＝葉…30回目＝花）
+  // 段階 k（1〜5）になったのは、stageStarts の k 番目の数だけ✓した日（目標ごとに少しちがう。花は必ず30回目）
   const sown = goal.createdAt < dates[0] ? goal.createdAt : dates[0];
-  const stageDates = STAGE_STARTS.map((n, k) => (k === 0 ? sown : dates[n - 1]));
+  const stageDates = stageStarts(goal, 1).map((n, k) => (k === 0 ? sown : dates[n - 1]));
   return { goalId: goal.id, firstBloom: blooms[0], blooms, stageDates };
 }
 

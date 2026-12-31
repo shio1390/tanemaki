@@ -170,6 +170,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .goal-list a.item span { flex: 1; }
 .goal-list a.item:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; border-radius: 8px; }
 .list-hint { margin: 6px 4px 0; }
+/* おわった目標：見出しの行を押すと開く・閉じる（<details>）。右端の「∨」は、開くと上向きになる */
+details.goal-list summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+details.goal-list summary::-webkit-details-marker { display: none; }
+details.goal-list:not([open]) summary { border-bottom: none; }
+details.goal-list summary h2 { margin: 0; flex: 1; }
+details.goal-list summary .count { font-size: 13px; color: var(--sub); }
+details.goal-list[open] summary svg { transform: rotate(180deg); }
+details.goal-list summary:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; border-radius: 8px; }
+details.goal-list .hint { padding: 8px 14px 6px; }
 
 /* ---- 目標ごとの設定 ---- */
 .goal-facts { display: flex; align-items: center; gap: 12px; padding: 6px 10px; }
@@ -179,6 +188,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .box-body { padding: 4px; display: flex; flex-direction: column; gap: 8px; }
 .box-body p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--sub); }
 .box-body p.strong { font-size: 14px; color: var(--fg); }
+.box-body .notes { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.7; color: var(--sub); }
 
 /* ---- まだ作っていない画面 ---- */
 .coming { margin: 32px 24px; padding: 18px; text-align: center; font-size: 14px; line-height: 1.8; color: var(--sub); }
@@ -244,10 +254,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .data-btn.wc-soft { background: url(../assets/ui/soft_rect.webp) center / 100% 100% no-repeat; }
 .data-btn.plain { color: #3F5A37; }
 .status { min-height: 1.2em; font-weight: 700; }
+.status:empty { min-height: 0; margin-top: -8px; } /* 知らせがないときは、すき間を作らない */
 
 /* ---- 確認の小さな画面 ---- */
 dialog.confirm { width: min(340px, calc(100% - 32px)); padding: 12px; background: var(--bg); background-clip: padding-box; color: var(--fg); }
-.data-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+/* 押したとき・キーボードで選んでいるときは、水彩の枠を濃くするだけ。外枠の線は足さない（2026-12-29 しお。アプリ全体の決まり） */
+.data-btn:active, .data-btn:focus-visible { outline: none; border-image-source: url(../assets/ui/calm_frame_dark.webp); }
+dialog:focus { outline: none; }
 dialog.confirm::backdrop { background: rgba(43, 42, 38, 0.35); }
 dialog.confirm h2 { margin: 4px 0 8px; font-size: 17px; }
 dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: var(--sub); }
@@ -277,7 +290,6 @@ dialog.confirm p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: va
 }
 .cal-picture .days { margin: 0; font-size: 14px; }
 .cal-picture .days strong { font-size: 22px; }
-.cal-picture .next { color: var(--sub); font-size: 12px; }
 .cal-picture .cycle-days { margin: -4px 0 0; font-size: 13px; color: var(--sub); }
 /* 挑戦する目標の「次：〇〇」。長い名前は文の切れ目で折り返す */
 .cal-picture .step-next { line-height: 1.5; }
@@ -497,8 +509,8 @@ dialog.step-sheet h2 { margin: 0 4px 6px; font-size: 17px; }
   padding: 8px 14px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
 }
 /* 押したとき・選んでいるときは、ほかの画面と同じく水彩の枠を濃くするだけ（ブラウザの青や黒の線は出さない。2026-12-21 しお） */
-.plant-choice:focus, dialog.step-sheet:focus { outline: none; }
-.plant-choice:active, .plant-choice:focus-visible { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
+.plant-choice:focus { outline: none; }
+.plant-choice:active, .plant-choice:focus-visible, .plant-choice[aria-pressed="true"] { border-image-source: url(../assets/ui/calm_frame_dark.webp); }
 .plant-title { font-size: 15px; font-weight: 700; }
 .plant-sub { font-size: 12px; color: var(--sub); line-height: 1.5; }
 /* 花壇：しおが描いたレンガの枠の中に、ウッドチップを敷きつめる（2026-12-24。tools/garden/make_bed.py）。葉を全部下、花を全部上に重ねる。位置と大きさは js が % で入れる */

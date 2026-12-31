@@ -14,7 +14,7 @@ document.querySelectorAll("button").forEach((btn) => btn.addEventListener("click
   const id = `sample-${Date.now().toString(36)}`;
   try {
     await openDb();
-    await put("goals", { id, name: `見本：合計${days}日`, icon: "book", type: "daily", flower, createdAt: addDays(today, -(days + start)), status: "growing", order: Date.now() });
+    await put("goals", { id, name: `見本：合計${days}日`, icon: "book", type: "daily", flower, createdAt: addDays(today, -(days + start)), status: "growing", order: Date.now(), randomFrom: 1 });
     for (let i = start; i < days + start; i++) {
       const date = addDays(today, -i);
       await put("records", { id: `${id}:${date}`, goalId: id, date, done: true, memo: "" });
